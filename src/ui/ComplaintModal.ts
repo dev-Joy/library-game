@@ -6,6 +6,7 @@
 import type { Complaint, ComplaintChoice } from "../types/game";
 import { PATRON_TYPES } from "../data/patrons";
 import { el, trapFocus } from "./dom";
+import { PATRON_VISUALS } from "../assets/assetRegistry";
 
 export interface ComplaintResult {
   choiceId: string;
@@ -143,11 +144,27 @@ export class ComplaintModal {
       clueList.append(el("li", { className: "complaint-clue", text: clue }));
     }
 
+    const visual = PATRON_VISUALS[complaint.patronTypeId];
+    const portrait = el(
+      "span",
+      {
+        className: "patron-portrait",
+        attrs: {
+          "data-patron": complaint.patronTypeId,
+          role: "img",
+          "aria-label": `${info.name} 이용자`,
+        },
+      },
+      [el("span", { className: "patron-initial", text: visual?.label ?? "?" })],
+    );
+    portrait.style.setProperty("--patron-color", visual?.color ?? "var(--muted)");
+
     const timerLabel = el("span", { className: "complaint-timer", text: "" });
     const timerBar = el("span", { className: "complaint-timer-bar-fill" });
 
     body.append(
       el("div", { className: "complaint-patron" }, [
+        portrait,
         el("span", { className: "complaint-patron-name", text: info.name }),
         el("span", { className: "complaint-patron-trait", text: info.trait }),
       ]),
@@ -188,7 +205,7 @@ export class ComplaintModal {
     const panel = el(
       "div",
       {
-        className: "modal-panel complaint-panel",
+        className: "modal-panel complaint-panel panel-complaint",
         attrs: { role: "dialog", "aria-modal": "true", "aria-label": "민원 응대" },
       },
       [
@@ -206,7 +223,9 @@ export class ComplaintModal {
         feedbackHost,
       ],
     );
-    const overlay = el("div", { className: "modal-overlay complaint-overlay" }, [panel]);
+    const overlay = el("div", { className: "modal-overlay complaint-overlay overlay-complaint" }, [
+      panel,
+    ]);
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay && !answered) {
         this.finish(EMPTY_RESULT);

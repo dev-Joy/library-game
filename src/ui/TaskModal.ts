@@ -330,7 +330,10 @@ export class TaskModal {
     });
     const panel = el(
       "div",
-      { className: "modal-panel task-panel", attrs: { role: "dialog", "aria-modal": "true" } },
+      {
+        className: "modal-panel task-panel",
+        attrs: { role: "dialog", "aria-modal": "true", "data-task": kind },
+      },
       [
         el("header", { className: "modal-header" }, [
           el("div", {}, [

@@ -54,6 +54,7 @@ async function bootstrap(): Promise<void> {
 
   const hud = new HudOverlay();
   hud.mount(hudRoot, {
+    variant: isEnabled("uiV2") ? "corners" : "legacy",
     onToggleMute: (muted) => audio.setMuted(muted),
   });
   hud.setMuted(audio.isMuted());

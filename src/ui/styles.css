@@ -1,5 +1,7 @@
 :root {
   color-scheme: dark;
+
+  /* 기존 10색 — 값 변경 금지 */
   --bg: #0b1120;
   --panel: rgba(15, 23, 42, 0.92);
   --panel-border: rgba(148, 163, 184, 0.22);
@@ -10,6 +12,43 @@
   --danger: #f87171;
   --success: #4ade80;
   --warning: #fbbf24;
+
+  /* 타입 4단 */
+  --type-xs: 11px;
+  --type-sm: 14px;
+  --type-md: 20px;
+  --type-lg: 32px;
+  --hud-value-size: 17px;
+
+  /* 활동 액센트 */
+  --accent-shelving: #fbbf24;
+  --accent-sorting: #14b8a6;
+  --accent-complaint: #fb7185;
+
+  /* 만족도 임계 */
+  --satisfaction-ok: #4ade80;
+  --satisfaction-warn: #fbbf24;
+  --satisfaction-danger: #f87171;
+
+  /* 간격 · 형태 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --radius-hud: 14px;
+  --radius-panel: 20px;
+  --shadow-panel: 0 30px 80px rgba(2, 6, 23, 0.6);
+  --shadow-hud: 0 12px 30px rgba(2, 6, 23, 0.35);
+  --ring-track: rgba(148, 163, 184, 0.25);
+  --on-accent: #0b1120;
+  --portrait-inner-shade: rgba(2, 6, 23, 0.45);
+  --portrait-gloss: rgba(255, 255, 255, 0.3);
+
+  /* 모션 */
+  --motion-fast: 160ms;
+  --motion-panel: 220ms;
+  --motion-day: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -98,13 +137,13 @@ body {
 
 .hud-label {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--type-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .hud-value {
-  font-size: 17px;
+  font-size: var(--hud-value-size);
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
@@ -119,7 +158,7 @@ body {
 
 .hud-timer {
   font-variant-numeric: tabular-nums;
-  font-size: 20px;
+  font-size: var(--type-md);
   font-weight: 700;
   color: var(--accent);
 }
@@ -765,7 +804,8 @@ body {
 
 .summary-title {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--type-lg);
+  line-height: 1.15;
   font-weight: 800;
 }
 
@@ -1320,4 +1360,431 @@ body {
 .summary-regulars-list {
   color: var(--muted);
   font-size: 13px;
+}
+
+/* ---------- INT-20261205-002020: 4코너 HUD ---------- */
+
+.hud-region {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: min(340px, 30vw);
+  pointer-events: none;
+}
+
+.hud-tl {
+  top: 16px;
+  left: 16px;
+  align-items: flex-start;
+}
+
+.hud-tr {
+  top: 16px;
+  right: 16px;
+  align-items: flex-end;
+}
+
+.hud-bl {
+  bottom: 16px;
+  left: 16px;
+  align-items: flex-start;
+}
+
+.hud-br {
+  bottom: 16px;
+  right: 16px;
+  align-items: flex-end;
+}
+
+.hud-region .hud-card {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.hud-tr .hud-controls {
+  align-self: flex-end;
+  width: auto;
+}
+
+.hud-library .hud-value {
+  max-width: 100%;
+}
+
+.hud-timer-ring {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-hud);
+  background: var(--panel);
+  box-shadow: var(--shadow-hud);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.hud-ring {
+  display: block;
+}
+
+.hud-ring-track {
+  stroke: var(--ring-track);
+}
+
+.hud-ring-progress {
+  stroke: var(--accent);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--motion-panel) linear;
+}
+
+.hud-timer-ring.is-low .hud-ring-progress {
+  stroke: var(--danger);
+}
+
+.hud-timer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 180px;
+}
+
+.hud-goal {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hud-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.hud-chips-empty {
+  color: var(--muted);
+}
+
+.hud-satisfaction.is-warn .hud-bar-fill {
+  background: linear-gradient(90deg, var(--accent), var(--satisfaction-warn));
+}
+
+.hud-satisfaction.is-warn .hud-value {
+  color: var(--warning);
+}
+
+.hud-satisfaction.is-danger .hud-bar-fill {
+  background: linear-gradient(90deg, var(--satisfaction-danger), var(--accent-complaint));
+}
+
+.hud-satisfaction.is-danger .hud-value {
+  color: var(--danger);
+}
+
+.hud-carried-value.is-carrying {
+  color: var(--accent);
+}
+
+@media (max-width: 720px) {
+  .hud-region {
+    max-width: calc(50vw - 12px);
+  }
+
+  .hud-tl {
+    top: 88px;
+    left: 8px;
+  }
+
+  .hud-tr {
+    top: 88px;
+    right: 8px;
+  }
+
+  .hud-bl {
+    bottom: 8px;
+    left: 8px;
+  }
+
+  .hud-br {
+    bottom: 8px;
+    right: 8px;
+  }
+
+  .hud-timer-ring {
+    top: 8px;
+    left: 50%;
+    padding: var(--space-1) var(--space-3);
+  }
+
+  .hud-timer-stack {
+    max-width: 120px;
+  }
+
+  .hud-region .hud-card {
+    flex: 0 0 auto;
+    padding: 8px 10px;
+  }
+}
+
+/* ---------- 패널 그릇 ---------- */
+.panel-cart {
+  --panel-accent: var(--accent-sorting);
+}
+
+.panel-shelf {
+  --panel-accent: var(--accent-shelving);
+}
+
+.panel-complaint {
+  --panel-accent: var(--accent-complaint);
+}
+
+.panel-summary {
+  --panel-accent: var(--success);
+}
+
+.task-panel[data-task="shelving"] {
+  --panel-accent: var(--accent-shelving);
+}
+
+.task-panel[data-task="sorting"] {
+  --panel-accent: var(--accent-sorting);
+}
+
+.panel-cart .modal-header,
+.panel-shelf .modal-header,
+.panel-complaint .modal-header,
+.task-panel[data-task="shelving"] .modal-header,
+.task-panel[data-task="sorting"] .modal-header {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--panel-accent);
+}
+
+.panel-cart .button-primary,
+.panel-shelf .button-primary,
+.panel-complaint .button-primary,
+.task-panel[data-task="shelving"] .button-primary,
+.task-panel[data-task="sorting"] .button-primary {
+  background: var(--panel-accent);
+  border-color: var(--panel-accent);
+  color: var(--on-accent);
+}
+
+.overlay-cart {
+  place-items: end center;
+  padding-bottom: 0;
+}
+
+.panel-cart {
+  max-height: min(70vh, 560px);
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  animation: panel-sheet-up var(--motion-panel) var(--ease-out) both;
+}
+
+.overlay-shelf {
+  place-items: center end;
+  padding-right: 0;
+}
+
+.panel-shelf {
+  align-self: stretch;
+  max-height: 100%;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  animation: panel-slide-left var(--motion-panel) var(--ease-out) both;
+}
+
+.overlay-complaint {
+  place-items: end center;
+  padding-bottom: 12px;
+}
+
+.panel-complaint {
+  max-height: min(78vh, 640px);
+  animation: panel-sheet-up var(--motion-panel) var(--ease-out) both;
+}
+
+.panel-summary .summary-header {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.summary-verdict.summary-verdict--stamp {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.summary-stamp {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 3px double currentColor;
+  border-radius: 6px;
+  font-size: var(--type-sm);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  transform: rotate(-8deg);
+  animation: stamp-in var(--motion-panel) var(--ease-out) both;
+}
+
+.summary-verdict.is-pass .summary-stamp {
+  color: var(--success);
+}
+
+.summary-verdict.is-retry .summary-stamp {
+  color: var(--warning);
+}
+
+/* ---------- INT-20261205-002020: 이용자 초상 ---------- */
+.patron-portrait {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--panel-border);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, var(--portrait-gloss), transparent 58%),
+    var(--patron-color, var(--muted));
+  box-shadow: inset 0 -8px 16px var(--portrait-inner-shade);
+  color: var(--on-accent);
+  font-size: var(--type-sm);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.patron-portrait--chip {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+
+.complaint-patron .patron-portrait {
+  align-self: center;
+}
+
+/* ---------- INT-20261205-002020: 모션 · 접근성 ---------- */
+.choice-button:focus-visible,
+.library-item:focus-visible,
+.breadcrumb-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hud-region {
+  animation: hud-region-in var(--motion-panel) var(--ease-out) both;
+}
+
+/* 링은 translateX(-50%) 중앙 정렬을 애니메이션에서도 유지한다. */
+.hud-timer-ring {
+  animation: hud-ring-in var(--motion-panel) var(--ease-out) both;
+}
+
+@keyframes panel-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes panel-slide-left {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.35);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+
+@keyframes hud-region-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hud-ring-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- INT-20261205-002020: Day 전환 · 수치 롤 ---------- */
+#hud-root.is-day-enter {
+  animation: day-enter var(--motion-day) var(--ease-out) both;
+}
+
+.summary-overlay.is-day-enter {
+  animation: day-enter var(--motion-day) var(--ease-out) both;
+}
+
+.hud-value.is-rolling {
+  animation: value-roll var(--motion-fast) var(--ease-out);
+}
+
+@keyframes day-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes value-roll {
+  from {
+    opacity: 0.55;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* FR-11: 민원 패널 진행 표시에 액센트 적용(위험 상태 색은 유지). */
+.panel-complaint .complaint-timer:not(.is-danger) {
+  color: var(--panel-accent);
+}
+
+.panel-complaint .complaint-timer-bar-fill:not(.is-danger) {
+  background: var(--panel-accent);
 }

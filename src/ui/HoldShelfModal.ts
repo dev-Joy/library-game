@@ -120,7 +120,7 @@ export class HoldShelfModal {
     const panel = el(
       "div",
       {
-        className: "modal-panel task-panel",
+        className: "modal-panel task-panel panel-shelf",
         attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": titleId },
       },
       [
@@ -142,7 +142,7 @@ export class HoldShelfModal {
         feedbackHost,
       ],
     );
-    const overlay = el("div", { className: "modal-overlay task-overlay" }, [panel]);
+    const overlay = el("div", { className: "modal-overlay task-overlay overlay-shelf" }, [panel]);
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay && !answered) {
         this.finish(null);

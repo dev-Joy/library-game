@@ -110,7 +110,7 @@ export class ReturnCartModal {
     const panel = el(
       "div",
       {
-        className: "modal-panel task-panel",
+        className: "modal-panel task-panel panel-cart",
         attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": titleId },
       },
       [
@@ -134,7 +134,7 @@ export class ReturnCartModal {
         ]),
       ],
     );
-    const overlay = el("div", { className: "modal-overlay task-overlay" }, [panel]);
+    const overlay = el("div", { className: "modal-overlay task-overlay overlay-cart" }, [panel]);
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay) {
         this.finish(null);

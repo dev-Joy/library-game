@@ -135,7 +135,7 @@ export class DaySummaryStage extends Stage {
       },
     });
 
-    const panel = el("div", { className: "summary-panel" }, [
+    const panel = el("div", { className: "summary-panel panel-summary" }, [
       el("header", { className: "summary-header" }, [
         el("div", {}, [
           el("h2", { className: "summary-title", text: `Day ${summary.day} 결산` }),
@@ -144,7 +144,14 @@ export class DaySummaryStage extends Stage {
             text: `${sessionStore.get().library?.libName ?? "도서관"} · 목표 ${cfg.targetTasks}건`,
           }),
         ]),
-        el("span", { className: `summary-verdict ${verdictClass}`, text: verdictText }),
+        el(
+          "span",
+          {
+            className: `summary-verdict summary-verdict--stamp ${verdictClass}`,
+            attrs: { role: "img", "aria-label": verdictText },
+          },
+          [el("span", { className: "summary-stamp", text: summary.passed ? "통과" : "재도전" })],
+        ),
       ]),
       el("div", { className: "summary-grid" }, [
         statCard("업무 완료", `${summary.completed}/${cfg.targetTasks}`),
@@ -164,7 +171,7 @@ export class DaySummaryStage extends Stage {
       el("div", { className: "summary-actions" }, [primaryButton, libraryButton]),
     ]);
 
-    this.overlay = el("div", { className: "summary-overlay" }, [panel]);
+    this.overlay = el("div", { className: "summary-overlay is-day-enter" }, [panel]);
     ctx.modalRoot.append(this.overlay);
   }
 

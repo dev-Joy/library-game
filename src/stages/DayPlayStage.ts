@@ -1732,6 +1732,7 @@ export class DayPlayStage extends Stage {
     ctx.hud.update(sessionStore.get(), this.dayState, {
       waitingCount: waitingCount(this.runtime),
       maxPatienceRatio,
+      queuePatrons: entries.map((entry) => entry.patronTypeId),
       carriedTitle: this.carried?.book.bookname ?? null,
       responseRemainingMs:
         this.serving && this.responseDeadline > 0
