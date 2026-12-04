@@ -2,6 +2,12 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.2] - 2026-12-04
+
+### Added
+
+- 게임 재미·실감 개선을 위한 intent 2건(코어 루프 재설계, 하루 리듬·리얼리즘·메타)과 각 intent/spec/plan 문서 추가
+
 ## [0.1.1] - 2026-12-04
 
 ### Added
