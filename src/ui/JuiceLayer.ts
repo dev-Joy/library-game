@@ -1,5 +1,6 @@
 /**
  * 게임 필(juice) 오버레이: 플로팅 텍스트·화면 플래시·짧은 줌.
+ * 월드 FX(`src/render/WorldFx.ts`)가 없거나 reduced motion일 때의 DOM 폴백 역할을 유지한다.
  * `prefers-reduced-motion`이면 애니메이션 없이 즉시 결과만 반영한다.
  */
 import { el } from "./dom";

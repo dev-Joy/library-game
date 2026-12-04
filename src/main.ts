@@ -12,6 +12,8 @@ import { DAY_SUMMARY_STATE, DayPlayStage, type GameUiContext } from "./stages/Da
 import { DaySummaryStage } from "./stages/DaySummaryStage";
 import { audio } from "./services/audio";
 import { record } from "./services/telemetry";
+import { isEnabled } from "./services/featureFlags";
+import { installSpritePainter } from "./assets/spritePainter";
 
 function bootOverlay(title: string, message: string): HTMLDivElement {
   return el("div", { className: "boot-overlay" }, [
@@ -40,6 +42,15 @@ async function bootstrap(): Promise<void> {
   });
   await app.init();
   app.world.backgroundColor.parseCSS("#0b1120");
+
+  // 스프라이트 페인터는 실패해도 코드 도형 페인터로 조용히 폴백한다.
+  if (isEnabled("sprites")) {
+    try {
+      await installSpritePainter();
+    } catch {
+      // 부트스트랩 실패는 게임 진행을 막지 않는다.
+    }
+  }
 
   const hud = new HudOverlay();
   hud.mount(hudRoot, {

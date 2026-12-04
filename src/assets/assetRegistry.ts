@@ -5,6 +5,8 @@
  */
 import type { Renderer } from "melonjs";
 import type { PatronTypeId } from "../types/game";
+import { shadowAlpha } from "../render/atmosphere";
+import { extrudeOffset, groundShadowRect } from "../render/projection";
 
 export type KdcShelfClass =
   | "000"
@@ -32,9 +34,21 @@ export type AssetKey =
   | ShelfAssetKey
   | PatronAssetKey;
 
+export type AssetMotion = "idle" | "walk" | "work" | "anxious" | "pickup";
+
 export interface AssetPaintOptions {
   tint?: string;
   alpha?: number;
+  /** 아틀라스 프레임 인덱스. */
+  frame?: number;
+  /** 좌우 반전. */
+  facing?: "left" | "right";
+  /** 대기/걷기/작업/초조/집기 상태. */
+  motion?: AssetMotion;
+  /** 2.5D 사선 시점(접지 그림자·높이 압출). */
+  iso?: boolean;
+  /** 지면에서 띄운 높이(px, 시각 전용). */
+  elevation?: number;
 }
 
 export interface AssetPainter {
@@ -104,6 +118,30 @@ function shelfClassOf(key: ShelfAssetKey): KdcShelfClass {
 
 function patronTypeOf(key: PatronAssetKey): PatronTypeId {
   return key.slice("patron.".length) as PatronTypeId;
+}
+
+const FURNITURE_KEYS: readonly AssetKey[] = [
+  "desk",
+  "cart",
+  "labelDesk",
+  "returnCart",
+  "holdShelf",
+];
+
+function isFurnitureKey(key: AssetKey): boolean {
+  return FURNITURE_KEYS.includes(key);
+}
+
+/** 걷기/초조 상태에서만 작은 상하 흔들림을 준다(대기 시 0). */
+function bobOffset(motion?: AssetMotion, frame?: number): number {
+  if (motion !== "walk" && motion !== "anxious") {
+    return 0;
+  }
+  const safeFrame = Number.isFinite(frame) ? Math.abs(Math.floor(frame ?? 0)) : 0;
+  if (motion === "walk") {
+    return safeFrame % 2 === 0 ? 0 : -1;
+  }
+  return safeFrame % 2 === 0 ? -2 : 1;
 }
 
 function paintFloor(renderer: Renderer, x: number, y: number, w: number, h: number): void {
@@ -238,9 +276,9 @@ function paintShelf(
 
 function paintLibrarian(renderer: Renderer, x: number, y: number, w: number, h: number): void {
   const cx = x + w / 2;
-  // 그림자
-  renderer.setColor("rgba(2, 6, 23, 0.45)");
-  renderer.fillEllipse(x + 2, y + h - 8, w - 4, 10);
+  // 그림자(페이즈별 강도)
+  renderer.setColor(`rgba(2, 6, 23, ${shadowAlpha()})`);
+  renderer.fillEllipse(x + w / 2, y + h - 4, (w - 4) / 2, 5);
 
   // 몸통(니트) + 앞치마
   renderer.setColor("#1d4ed8");
@@ -270,8 +308,8 @@ function paintPatron(
   typeId: PatronTypeId,
 ): void {
   const visual = PATRON_VISUALS[typeId];
-  renderer.setColor("rgba(2, 6, 23, 0.4)");
-  renderer.fillEllipse(x + 2, y + h - 8, w - 4, 10);
+  renderer.setColor(`rgba(2, 6, 23, ${shadowAlpha()})`);
+  renderer.fillEllipse(x + w / 2, y + h - 4, (w - 4) / 2, 5);
 
   renderer.setColor(visual.color);
   renderer.fillRect(x + 6, y + 18, w - 12, h - 24);
@@ -308,6 +346,37 @@ function createPrototypePainterImpl(): AssetPainter {
       renderer.save();
       renderer.setGlobalAlpha(Math.min(1, alpha));
 
+      const iso = opts?.iso === true;
+      if (iso && key !== "floor") {
+        // 접지 그림자(바닥에 고정) — 몸체보다 먼저 그린다.
+        const shadow = groundShadowRect(x, y, w, h);
+        renderer.save();
+        renderer.setGlobalAlpha(Math.min(1, alpha * shadowAlpha()));
+        renderer.setColor("#020617");
+        renderer.fillEllipse(
+          shadow.x + shadow.w / 2,
+          shadow.y + shadow.h / 2,
+          shadow.w / 2,
+          shadow.h / 2,
+        );
+        renderer.restore();
+      }
+      if (iso && isFurnitureKey(key)) {
+        // 3/4 윗면/옆면 압출: 본체 뒤에 살짝 어긋난 어두운 면을 깐다.
+        const offset = extrudeOffset(w, h);
+        renderer.save();
+        renderer.setGlobalAlpha(Math.min(1, alpha * 0.55));
+        renderer.setColor("#0b1220");
+        renderer.fillRect(x + offset.x, y + offset.y, w, h);
+        renderer.restore();
+      }
+
+      const elevation = iso ? Math.max(0, opts?.elevation ?? 0) : 0;
+      const bob = bobOffset(opts?.motion, opts?.frame);
+      if (elevation > 0) {
+        renderer.translate(0, -elevation);
+      }
+
       if (key === "floor") {
         paintFloor(renderer, x, y, w, h);
       } else if (key === "desk") {
@@ -321,14 +390,30 @@ function createPrototypePainterImpl(): AssetPainter {
       } else if (key === "holdShelf") {
         paintDesk(renderer, x, y, w, h);
       } else if (key === "librarian") {
+        if (bob !== 0) {
+          renderer.translate(0, bob);
+        }
         paintLibrarian(renderer, x, y, w, h);
+        if (bob !== 0) {
+          renderer.translate(0, -bob);
+        }
       } else if (isShelfKey(key)) {
         paintShelf(renderer, x, y, w, h, shelfClassOf(key));
       } else if (isPatronKey(key)) {
+        if (bob !== 0) {
+          renderer.translate(0, bob);
+        }
         paintPatron(renderer, x, y, w, h, patronTypeOf(key));
+        if (bob !== 0) {
+          renderer.translate(0, -bob);
+        }
       } else {
         renderer.setColor("#334155");
         renderer.fillRect(x, y, w, h);
+      }
+
+      if (elevation > 0) {
+        renderer.translate(0, elevation);
       }
 
       if (opts?.tint) {

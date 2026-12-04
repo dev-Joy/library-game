@@ -8,6 +8,11 @@ export default defineConfig(({ mode }) => ({
   },
   build: {
     chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        manualChunks: (id: string) => (id.includes("node_modules/melonjs") ? "melonjs" : undefined),
+      },
+    },
   },
   test: {
     environment: "node",

@@ -1,7 +1,7 @@
 {
   "name": "library-game",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "description": "도서관 정보나루 기반 melonJS 사서 업무 체험 게임",
   "scripts": {

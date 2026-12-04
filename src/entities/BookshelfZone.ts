@@ -1,6 +1,7 @@
 /** KDC 대분류 서가 구역: 클릭 콜백·하이라이트·배치된 책 표시를 제공한다. */
 import { Renderable, input, type Renderer } from "melonjs";
 import { paintAsset, type KdcShelfClass } from "../assets/assetRegistry";
+import { isEnabled } from "../services/featureFlags";
 import type { BookRecord } from "../types/library";
 
 const BOOK_COLORS = ["#f472b6", "#fbbf24", "#34d399", "#60a5fa", "#c084fc", "#fb7185"];
@@ -51,7 +52,11 @@ export class BookshelfZone extends Renderable {
       this.pos.y,
       this.width,
       this.height,
-      this.highlighted ? { tint: "#38bdf8" } : undefined,
+      isEnabled("iso")
+        ? { iso: true, ...(this.highlighted ? { tint: "#38bdf8" } : {}) }
+        : this.highlighted
+          ? { tint: "#38bdf8" }
+          : undefined,
     );
     const barY = this.pos.y + this.height - 22;
     this.placedBooks.forEach((book, index) => {

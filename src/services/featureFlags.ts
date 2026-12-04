@@ -1,8 +1,15 @@
 /**
- * 기능 플래그(공간 조작·오디오·텔레메트리·주스).
+ * 기능 플래그(공간 조작·오디오·텔레메트리·주스·카메라·스프라이트·사선 시점).
  * URL 쿼리(`?spatial=0`) 또는 localStorage로 끌 수 있어 회귀 시 즉시 복귀할 수 있다.
  */
-export type FeatureFlag = "spatial" | "audio" | "telemetry" | "juice";
+export type FeatureFlag =
+  | "spatial"
+  | "audio"
+  | "telemetry"
+  | "juice"
+  | "camera"
+  | "sprites"
+  | "iso";
 
 const STORAGE_KEY = "library-game.flags.v1";
 
@@ -11,6 +18,9 @@ const DEFAULTS: Record<FeatureFlag, boolean> = {
   audio: true,
   telemetry: true,
   juice: true,
+  camera: true,
+  sprites: true,
+  iso: true,
 };
 
 function readOverrides(): Partial<Record<FeatureFlag, boolean>> {

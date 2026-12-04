@@ -7,6 +7,8 @@ import { PHASE_LABELS } from "../systems/dayPhase";
 import { sessionStore, withDay } from "../state/gameSession";
 import { el } from "../ui/dom";
 import { record } from "../services/telemetry";
+import { isEnabled } from "../services/featureFlags";
+import { prefersReducedMotion } from "../render/motion";
 import type { GameUiContext } from "./DayPlayStage";
 
 function statCard(label: string, value: string): HTMLElement {
@@ -34,6 +36,11 @@ export class DaySummaryStage extends Stage {
     app.world.reset();
     app.world.backgroundColor.parseCSS("#0b1120");
     this.overlay?.remove();
+
+    // Day 전환을 블랙에서 걷어 올린다(= camera.fadeOut). reduced motion이면 생략.
+    if (isEnabled("camera") && !prefersReducedMotion()) {
+      this.cameras.get("default")?.fadeOut("#000", 320);
+    }
 
     const cfg = dayConfig(summary.day);
     const currentSession = sessionStore.get();

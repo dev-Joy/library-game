@@ -3,12 +3,22 @@
  * 공간 조작(집기·이동·배치·정렬·전달) + 민원 대기열/인내심 + 응대 리스크 + 게임 필을 담당한다.
  * Day 타이머는 업무·응대 패널이 열려 있어도 계속 흐른다(튜토리얼 제외).
  */
-import { Renderable, Stage, Text, input, state, type Application, type Renderer } from "melonjs";
+import {
+  Renderable,
+  Stage,
+  Text,
+  input,
+  state,
+  type Application,
+  type Gradient,
+  type Renderer,
+} from "melonjs";
 import type {
   CarriedBook,
   Complaint,
   ComplaintRuntime,
   DayConfig,
+  DayPhase,
   DayPhaseState,
   DayState,
   DaySummary,
@@ -100,6 +110,17 @@ import { createHoldRound, evaluateHold } from "../tasks/holdTask";
 import { isEnabled } from "../services/featureFlags";
 import { audio } from "../services/audio";
 import { record } from "../services/telemetry";
+import { CameraRig } from "../render/CameraRig";
+import { WorldFx } from "../render/WorldFx";
+import { prefersReducedMotion } from "../render/motion";
+import {
+  phaseTint,
+  setPhase as setAtmospherePhase,
+  setReducedMotion,
+  vignetteAlpha,
+} from "../render/atmosphere";
+import { createLabelPanel } from "../render/uiSkin";
+import { depthOf } from "../render/projection";
 
 export const DAY_SUMMARY_STATE = state.USER + 1;
 
@@ -115,13 +136,87 @@ export interface GameUiContext {
 }
 
 class SceneBackground extends Renderable {
-  constructor(width: number, height: number) {
+  private readonly iso: boolean;
+  private phase: DayPhase = "opening";
+
+  constructor(width: number, height: number, iso = false) {
     super(0, 0, width, height);
     this.anchorPoint.set(0, 0);
+    this.iso = iso;
+  }
+
+  setPhase(phase: DayPhase): void {
+    this.phase = phase;
   }
 
   override draw(renderer: Renderer): void {
     paintAsset(renderer, "floor", this.pos.x, this.pos.y, this.width, this.height);
+    if (!this.iso) {
+      return;
+    }
+    // 2.5D 깊이 그리드: 수평선은 아래로 갈수록 간격이 벌어지고, 통로선은 소실점으로 모인다.
+    const horizon = 210;
+    renderer.save();
+    renderer.setGlobalAlpha(this.phase === "closing" ? 0.55 : 0.4);
+    renderer.setColor("rgba(56, 189, 248, 0.14)");
+    renderer.lineWidth = 1;
+    for (let index = 0; index <= 8; index += 1) {
+      const ratio = index / 8;
+      const y = horizon + ratio * ratio * (this.height - horizon);
+      renderer.strokeLine(this.pos.x + 24, y, this.pos.x + this.width - 24, y);
+    }
+    for (let aisle = -6; aisle <= 6; aisle += 1) {
+      renderer.strokeLine(
+        this.pos.x + this.width / 2 + aisle * 34,
+        horizon,
+        this.pos.x + this.width / 2 + aisle * 96,
+        this.pos.y + this.height,
+      );
+    }
+    renderer.restore();
+  }
+}
+
+class AtmosphereOverlay extends Renderable {
+  private cachedGradient: Gradient | null = null;
+  private gradientPhase: DayPhase | null = null;
+
+  constructor(width: number, height: number) {
+    super(0, 0, width, height);
+    this.anchorPoint.set(0, 0);
+    // 화면 좌표(스크린 공간)로 그려 카메라 이동/줌의 영향을 받지 않게 한다.
+    this.floating = true;
+  }
+
+  setPhase(phase: DayPhase): void {
+    setAtmospherePhase(phase);
+    if (this.gradientPhase !== phase) {
+      this.gradientPhase = phase;
+      this.cachedGradient = null;
+    }
+  }
+
+  override draw(renderer: Renderer): void {
+    renderer.setColor(phaseTint());
+    renderer.fillRect(this.pos.x, this.pos.y, this.width, this.height);
+
+    if (!this.cachedGradient) {
+      const cx = this.pos.x + this.width / 2;
+      const cy = this.pos.y + this.height / 2;
+      const vignette = renderer.createRadialGradient(
+        cx,
+        cy,
+        this.height * 0.32,
+        cx,
+        cy,
+        this.height * 0.78,
+      );
+      vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+      vignette.addColorStop(1, `rgba(0, 0, 0, ${vignetteAlpha()})`);
+      this.cachedGradient = vignette;
+    }
+    renderer.setColor(this.cachedGradient);
+    renderer.fillRect(this.pos.x, this.pos.y, this.width, this.height);
   }
 }
 
@@ -162,6 +257,13 @@ interface TaskEvaluation {
 
 const INTERACT_ACTION = "lib-interact";
 const NEAR_PADDING = 40;
+/** iso z-레이어: 바닥 < 장면(깊이) < 라벨/힌트 < 분위기 오버레이. */
+const FLOOR_DEPTH = -100000;
+const LABEL_DEPTH = 5000;
+const STATION_LABEL_DEPTH = 5100;
+const PATRON_TAG_DEPTH = 5200;
+const HINT_DEPTH = 6000;
+const OVERLAY_DEPTH = 9000;
 /** 신규 리얼리즘 업무 만족도 보상(오답은 기존 TASK_PENALTY 공통). */
 const RETURN_REWARD = 2;
 const HOLD_REWARD = 3;
@@ -215,6 +317,13 @@ export class DayPlayStage extends Stage {
   private interactPrev = false;
   private spatialEnabled = true;
   private dayAttemptId = "";
+  private cameraRig: CameraRig | null = null;
+  private worldFx: WorldFx | null = null;
+  private atmosphereOverlay: AtmosphereOverlay | null = null;
+  private background: SceneBackground | null = null;
+  private atmospherePhase: DayPhase | null = null;
+  private ending = false;
+  private lastFocus: { x: number; y: number } | null = null;
 
   override onResetEvent(app: Application, ...args: unknown[]): void {
     const ctx = args[0] as GameUiContext | undefined;
@@ -225,6 +334,13 @@ export class DayPlayStage extends Stage {
     this.destroyed = false;
     this.clearDialogueTimer();
     this.ended = false;
+    this.ending = false;
+    this.cameraRig = null;
+    this.worldFx = null;
+    this.atmosphereOverlay = null;
+    this.background = null;
+    this.atmospherePhase = null;
+    this.lastFocus = null;
     this.serving = false;
     this.sortingActive = false;
     this.returnActive = false;
@@ -270,6 +386,25 @@ export class DayPlayStage extends Stage {
     this.juice = isEnabled("juice") ? new JuiceLayer(ctx.screen) : null;
 
     this.buildScene(app);
+    const reduced = prefersReducedMotion();
+    setReducedMotion(reduced);
+    this.syncAtmosphere();
+    if (isEnabled("camera") && !reduced && this.avatar) {
+      this.cameraRig = new CameraRig(this);
+      this.cameraRig.attach(this.avatar);
+    }
+    if (isEnabled("juice") && !reduced) {
+      this.worldFx = new WorldFx(app.world);
+    }
+    if (import.meta.env.DEV) {
+      const layers = [
+        `camera=${isEnabled("camera") && !reduced ? "on" : "off"}`,
+        `sprites=${isEnabled("sprites") ? "on" : "off"}`,
+        `iso=${isEnabled("iso") ? "on" : "off"}`,
+        `juice=${isEnabled("juice") && !reduced ? "on" : "off"}`,
+      ];
+      console.info(`[presentation] ${layers.join(" ")}${reduced ? " (reduced-motion)" : ""}`);
+    }
     this.refreshHud();
     const briefing = briefingForDay(session.day);
     this.setHint(
@@ -286,6 +421,9 @@ export class DayPlayStage extends Stage {
     if (this.destroyed) {
       return false;
     }
+    this.worldFx?.update(dt);
+    // Camera2d 팔로우/포커스/셰이크는 Stage.update에서 갱신된다.
+    super.update(dt);
 
     if (this.tutorialOpen) {
       this.refreshHud();
@@ -295,6 +433,7 @@ export class DayPlayStage extends Stage {
     if (!this.ended) {
       this.dayState = tick(this.dayState, dt);
       this.dayPhase = phaseAt(this.dayState.elapsedMs, this.cfg.durationSec);
+      this.syncAtmosphere();
       this.dayState = withPhase(this.dayState, this.dayPhase.phase);
       this.runtime = setIntervalScale(
         this.runtime,
@@ -309,7 +448,8 @@ export class DayPlayStage extends Stage {
         this.adjustSatisfaction(-PATIENCE_ZERO_PENALTY * abandoned);
         this.recordEvent("complaint_skip", { reason: "patience", count: abandoned });
         this.sfx("fail");
-        this.juice?.float(`-${PATIENCE_ZERO_PENALTY} 인내심 소진`, "fail");
+        const point = this.patronFeedbackPoint();
+        this.floatAt(point.x, point.y, `-${PATIENCE_ZERO_PENALTY} 인내심 소진`, "fail");
         this.setHint("기다리다 지친 이용자가 돌아갔습니다. 만족도가 하락했습니다.");
       }
       this.runtime = pruneLeaving(this.runtime);
@@ -357,6 +497,15 @@ export class DayPlayStage extends Stage {
     this.holdModal = null;
     this.juice?.destroy();
     this.juice = null;
+    this.worldFx?.destroy();
+    this.worldFx = null;
+    this.cameraRig?.destroy();
+    this.cameraRig = null;
+    this.atmosphereOverlay = null;
+    this.background = null;
+    this.atmospherePhase = null;
+    this.lastFocus = null;
+    this.ending = true;
 
     this.avatar?.dispose();
     this.avatar = null;
@@ -391,7 +540,41 @@ export class DayPlayStage extends Stage {
 
   private buildScene(app: Application): void {
     const world = app.world;
-    world.addChild(new SceneBackground(1280, 720));
+    const iso = isEnabled("iso");
+    if (iso) {
+      world.sortOn = "y";
+    } else if (world.sortOn === "y") {
+      world.sortOn = "z";
+    }
+
+    const addSceneChild = (child: Renderable, z?: number): void => {
+      if (iso && typeof z === "number") {
+        world.addChild(child, z);
+      } else {
+        world.addChild(child);
+      }
+    };
+    const addPanel = (x: number, y: number, w: number, h: number, z: number): void => {
+      addSceneChild(createLabelPanel(x, y, w, h), z);
+    };
+    const addStationLabel = (station: WorkStation, text: string, width: number): void => {
+      if (!iso) {
+        return;
+      }
+      addPanel(station.pos.x + 8, station.pos.y + 8, width, 24, STATION_LABEL_DEPTH);
+      const label = new Text(station.pos.x + 18, station.pos.y + 13, {
+        font: "sans-serif",
+        size: 12,
+        fillStyle: "#e2e8f0",
+        text,
+      });
+      label.anchorPoint.set(0, 0);
+      addSceneChild(label, STATION_LABEL_DEPTH + 1);
+    };
+
+    const background = new SceneBackground(1280, 720, iso);
+    this.background = background;
+    addSceneChild(background, FLOOR_DEPTH);
 
     KDC_SHELF_CLASSES.forEach((code, index) => {
       const column = index % 5;
@@ -402,8 +585,11 @@ export class DayPlayStage extends Stage {
         this.onShelfClick(mainClass);
       });
       this.shelves.push(zone);
-      world.addChild(zone);
+      addSceneChild(zone, depthOf(zone.pos.y, zone.height));
 
+      if (iso) {
+        addPanel(x + 4, y + 110, 116, 24, LABEL_DEPTH);
+      }
       const label = new Text(x + 8, y + 116, {
         font: "sans-serif",
         size: 12,
@@ -411,7 +597,7 @@ export class DayPlayStage extends Stage {
         text: `${code} ${kdcClassNameOf(code)}`,
       });
       label.anchorPoint.set(0, 0);
-      world.addChild(label);
+      addSceneChild(label, LABEL_DEPTH + 1);
     });
 
     const labelStation = new WorkStation(820, 180, 420, 105, "labelDesk", () => {
@@ -435,11 +621,14 @@ export class DayPlayStage extends Stage {
     this.returnStation = returnStation;
     this.holdStation = holdStation;
     this.stations.push(labelStation, deskStation, cartStation, returnStation, holdStation);
-    world.addChild(labelStation);
-    world.addChild(deskStation);
-    world.addChild(cartStation);
-    world.addChild(returnStation);
-    world.addChild(holdStation);
+    for (const station of this.stations) {
+      addSceneChild(station, depthOf(station.pos.y, station.height));
+    }
+    addStationLabel(labelStation, "청구기호 라벨", 138);
+    addStationLabel(deskStation, "안내 데스크", 120);
+    addStationLabel(cartStation, "서가 배치 카트", 138);
+    addStationLabel(returnStation, "반납 카트", 104);
+    addStationLabel(holdStation, "예약 선반", 104);
 
     const session = sessionStore.get();
     const dailyRegulars = regularsForDay(session.day, 2);
@@ -460,7 +649,7 @@ export class DayPlayStage extends Stage {
         npc.setRegular(true);
       }
       this.patrons.push(npc);
-      world.addChild(npc);
+      addSceneChild(npc, depthOf(npc.pos.y, npc.height));
 
       const tag = new Text(x + 2, 430, {
         font: "sans-serif",
@@ -473,13 +662,17 @@ export class DayPlayStage extends Stage {
       this.patronTagLabels.push(label);
       this.regularSlotNames.push(regularName);
       this.regularSlots.push(regular ?? null);
-      world.addChild(tag);
+      addSceneChild(tag, PATRON_TAG_DEPTH);
     }
 
-    this.avatar = new LibrarianAvatar(620, 600);
-    world.addChild(this.avatar);
+    const avatar = new LibrarianAvatar(620, 600);
+    this.avatar = avatar;
+    addSceneChild(avatar, depthOf(avatar.pos.y, avatar.height));
     input.bindKey(input.KEY.E, INTERACT_ACTION);
 
+    if (iso) {
+      addPanel(30, 680, 1010, 32, HINT_DEPTH);
+    }
     this.hintText = new Text(40, 688, {
       font: "sans-serif",
       size: 16,
@@ -487,7 +680,23 @@ export class DayPlayStage extends Stage {
       text: "",
     });
     this.hintText.anchorPoint.set(0, 0);
-    world.addChild(this.hintText);
+    addSceneChild(this.hintText, HINT_DEPTH + 1);
+
+    // 분위기(색온도/비네트)는 iso 여부와 무관하게 화면 전체에 적용한다.
+    const overlay = new AtmosphereOverlay(1280, 720);
+    world.addChild(overlay, OVERLAY_DEPTH);
+    this.atmosphereOverlay = overlay;
+  }
+
+  /** Day 페이즈가 바뀔 때만 대기 분위기(틴트·비네트)를 갱신한다. */
+  private syncAtmosphere(): void {
+    const phase = this.dayPhase.phase;
+    if (this.atmospherePhase === phase) {
+      return;
+    }
+    this.atmospherePhase = phase;
+    this.atmosphereOverlay?.setPhase(phase);
+    this.background?.setPhase(phase);
   }
 
   // ---------- 입력 ----------
@@ -516,6 +725,10 @@ export class DayPlayStage extends Stage {
       if (this.searchRequest && this.carried.origin === "shelf") {
         const patronIndex = this.patrons.findIndex((patron) => this.nearRect(patron));
         if (patronIndex >= 0) {
+          const patron = this.patrons[patronIndex];
+          if (patron) {
+            this.setFocus(patron);
+          }
           this.deliverSearchResult();
           return;
         }
@@ -636,6 +849,7 @@ export class DayPlayStage extends Stage {
     if (!this.cartStation || !this.requireNear(this.cartStation, "카트")) {
       return;
     }
+    this.setFocus(this.cartStation);
     if (this.carried) {
       this.setHint("이미 책을 들고 있습니다. 먼저 배치하거나 내려놓으세요.");
       return;
@@ -649,6 +863,10 @@ export class DayPlayStage extends Stage {
     this.recordEvent("task_start", { kind: "shelving", isbn: round.book.isbn13 });
     this.sfx("pickup");
     this.juice?.zoom();
+    const from = this.centerOf(this.cartStation);
+    const to = this.avatarCenter();
+    this.worldFx?.motion("pickup", from.x, from.y, to.x, to.y);
+    this.burstAt(from.x, from.y, "pickup");
     this.setHint(
       `'${round.book.bookname}'을(를) 들었습니다. 분류기호 ${round.book.classNo || "000"}에 맞는 서가로 옮기세요.`,
     );
@@ -666,6 +884,7 @@ export class DayPlayStage extends Stage {
     if (!this.returnStation || !this.requireNear(this.returnStation, "반납 카트")) {
       return;
     }
+    this.setFocus(this.returnStation);
     if (this.dayPhase.phase === "peak") {
       this.setHint("피크 시간에는 반납 정리를 할 수 없습니다. 개관 준비·마감에 다시 시도하세요.");
       return;
@@ -702,6 +921,7 @@ export class DayPlayStage extends Stage {
     if (!this.holdStation || !this.requireNear(this.holdStation, "예약 선반")) {
       return;
     }
+    this.setFocus(this.holdStation);
     if (this.dayPhase.phase !== "peak") {
       this.setHint("예약 업무는 피크 시간에만 가능합니다. 피크 페이즈에 다시 시도하세요.");
       return;
@@ -802,6 +1022,7 @@ export class DayPlayStage extends Stage {
     if (!this.labelStation || !this.requireNear(this.labelStation, "라벨 작업대")) {
       return;
     }
+    this.setFocus(this.labelStation);
     void this.openSortTask();
   }
 
@@ -816,6 +1037,7 @@ export class DayPlayStage extends Stage {
     if (!this.deskStation || !this.requireNear(this.deskStation, "안내 데스크")) {
       return;
     }
+    this.setFocus(this.deskStation);
     if (this.carried) {
       this.setHint("든 책을 먼저 정리한 뒤 요청을 받으세요.");
       return;
@@ -895,6 +1117,7 @@ export class DayPlayStage extends Stage {
     if (!this.requireNear(shelf, "서가")) {
       return;
     }
+    this.setFocus(shelf);
 
     if (this.carried) {
       if (this.carried.origin === "shelf") {
@@ -908,6 +1131,9 @@ export class DayPlayStage extends Stage {
         shelf.addPlacedBook(book);
         this.applyTaskOutcome("shelving", true, book.isbn13, evaluation.message);
         this.sfx("place");
+        const from = this.avatarCenter();
+        const to = this.centerOf(shelf);
+        this.worldFx?.motion("insert", from.x, from.y, to.x, to.y);
       } else {
         this.applyTaskOutcome("shelving", false, book.isbn13, evaluation.message);
       }
@@ -922,6 +1148,9 @@ export class DayPlayStage extends Stage {
         this.carried = { book: target, origin: "shelf" };
         this.sfx("pickup");
         this.juice?.zoom();
+        const from = this.centerOf(shelf);
+        const to = this.avatarCenter();
+        this.worldFx?.motion("pickup", from.x, from.y, to.x, to.y);
         this.setHint(
           `'${target.bookname}'을(를) 찾았습니다. 이용자를 클릭하거나 근처에서 E로 전달하세요.`,
         );
@@ -940,6 +1169,11 @@ export class DayPlayStage extends Stage {
   private onPatronClick(index: number): void {
     if (this.ended) {
       return;
+    }
+    // 도서 전달/응대 모두 이용자 위치에서 피드백·포커스가 일어나야 한다.
+    const npc = this.patrons[index];
+    if (npc) {
+      this.setFocus(npc);
     }
     if (this.carried?.origin === "shelf" && this.searchRequest) {
       this.deliverSearchResult();
@@ -967,6 +1201,7 @@ export class DayPlayStage extends Stage {
       }
       return;
     }
+    npc?.playApproach();
     this.runtime = activatePatron(this.runtime, entry.id);
     const active = activeEntry(this.runtime);
     if (active) {
@@ -1041,6 +1276,9 @@ export class DayPlayStage extends Stage {
       this.setHint("요청 도서가 아닙니다. 서가에서 다시 확인하세요.");
       return;
     }
+    const from = this.avatarCenter();
+    const to = this.lastFocus ?? from;
+    this.worldFx?.motion("approach", from.x, from.y, to.x, to.y);
     this.applyTaskOutcome(
       "bookSearch",
       true,
@@ -1073,11 +1311,18 @@ export class DayPlayStage extends Stage {
     );
     this.recordEvent("task_complete", { kind, ok, isbn: bookIsbn13 });
     this.sfx(ok ? "success" : "fail");
-    this.juice?.float(
+    const point = this.lastFocus ?? this.avatarCenter();
+    this.floatAt(
+      point.x,
+      point.y,
       `${delta >= 0 ? "+" : ""}${delta} ${ok ? "성공" : "실패"}`,
       ok ? "success" : "fail",
     );
+    this.burstAt(point.x, point.y, ok ? "success" : "fail");
     this.juice?.flash(ok ? "success" : "fail");
+    if (!ok) {
+      this.cameraRig?.shake(6, 260);
+    }
     this.setHint(message);
     this.refreshHud();
   }
@@ -1095,11 +1340,18 @@ export class DayPlayStage extends Stage {
     sessionStore.update((session) => withSatisfaction(session, this.dayState.satisfaction));
     this.recordEvent("task_complete", { kind, ok });
     this.sfx(ok ? "success" : "fail");
-    this.juice?.float(
+    const point = this.lastFocus ?? this.avatarCenter();
+    this.floatAt(
+      point.x,
+      point.y,
       `${delta >= 0 ? "+" : ""}${delta} ${ok ? "성공" : "실패"}`,
       ok ? "success" : "fail",
     );
+    this.burstAt(point.x, point.y, ok ? "success" : "fail");
     this.juice?.flash(ok ? "success" : "fail");
+    if (!ok) {
+      this.cameraRig?.shake(6, 260);
+    }
     this.setHint(message);
   }
 
@@ -1151,10 +1403,17 @@ export class DayPlayStage extends Stage {
           delta,
         });
         this.sfx(resolved.result.isRecommended ? "success" : "fail");
-        this.juice?.float(
+        const point = this.lastFocus ?? this.avatarCenter();
+        this.floatAt(
+          point.x,
+          point.y,
           `${delta >= 0 ? "+" : ""}${delta} ${resolved.result.isRecommended ? "좋은 응대" : "아쉬운 응대"}`,
           resolved.result.isRecommended ? "success" : "fail",
         );
+        this.burstAt(point.x, point.y, resolved.result.isRecommended ? "success" : "fail");
+        if (!resolved.result.isRecommended) {
+          this.cameraRig?.shake(6, 260);
+        }
         this.setHint(
           `${resolved.result.isRecommended ? "좋은 응대" : "아쉬운 응대"} · 만족도 ${
             delta >= 0 ? "+" : ""
@@ -1171,7 +1430,8 @@ export class DayPlayStage extends Stage {
           reason: result.skipped ? "timeout-or-close" : "cancel",
         });
         this.sfx("fail");
-        this.juice?.float(`-${ABANDON_PENALTY} 응대 건너뜀`, "fail");
+        const point = this.patronFeedbackPoint();
+        this.floatAt(point.x, point.y, `-${ABANDON_PENALTY} 응대 건너뜀`, "fail");
         this.setHint("응대를 건너뛰었습니다. 만족도가 하락했습니다.");
       } else {
         this.setHint("응대 중 이용자가 떠났습니다.");
@@ -1318,6 +1578,59 @@ export class DayPlayStage extends Stage {
     this.applyTaskOutcome(kind, evaluation.ok, bookIsbn13, evaluation.message);
   }
 
+  // ---------- 연출 헬퍼 ----------
+
+  private centerOf(target: { pos: { x: number; y: number }; width: number; height: number }): {
+    x: number;
+    y: number;
+  } {
+    return { x: target.pos.x + target.width / 2, y: target.pos.y + target.height / 2 };
+  }
+
+  private avatarCenter(): { x: number; y: number } {
+    const avatar = this.avatar;
+    if (!avatar) {
+      return { x: 640, y: 400 };
+    }
+    return this.centerOf(avatar);
+  }
+
+  /** 인내심 소진/이탈 피드백은 가능하면 실제로 떠난 이용자 슬롯에서 띄운다. */
+  private patronFeedbackPoint(): { x: number; y: number } {
+    const entries = this.runtime.entries;
+    for (let index = 0; index < this.patrons.length; index += 1) {
+      const entry = entries[index];
+      const patron = this.patrons[index];
+      if (!entry || !patron) {
+        continue;
+      }
+      if (entry.state === "leaving" || entry.patienceRemainingMs <= 0) {
+        return this.centerOf(patron);
+      }
+    }
+    return this.lastFocus ?? this.avatarCenter();
+  }
+
+  /** 마지막 상호작용 지점을 기억하고 카메라 포커스 줌을 건다. */
+  private setFocus(target: { pos: { x: number; y: number }; width: number; height: number }): void {
+    const center = this.centerOf(target);
+    this.lastFocus = center;
+    this.cameraRig?.focus(center.x, center.y);
+  }
+
+  /** 월드 FX가 있으면 월드 좌표에, 없으면 DOM JuiceLayer 폴백으로 띄운다. */
+  private floatAt(x: number, y: number, text: string, tone: "success" | "fail" | "info"): void {
+    if (this.worldFx) {
+      this.worldFx.float(text, tone, x, y - 30);
+      return;
+    }
+    this.juice?.float(text, tone);
+  }
+
+  private burstAt(x: number, y: number, kind: "success" | "fail" | "pickup"): void {
+    this.worldFx?.burst(kind, x, y);
+  }
+
   // ---------- 공통 ----------
 
   private adjustSatisfaction(delta: number): void {
@@ -1326,10 +1639,12 @@ export class DayPlayStage extends Stage {
   }
 
   private endDay(): void {
-    if (this.ended || !this.ctx) {
+    if (this.ended || this.ending || !this.ctx) {
       return;
     }
+    this.ending = true;
     this.ended = true;
+    const ctx = this.ctx;
     this.serving = false;
     this.legacyInteractionActive = false;
     this.sortingActive = false;
@@ -1382,13 +1697,24 @@ export class DayPlayStage extends Stage {
       passed: summary.passed,
     });
     this.sfx("dayEnd");
-    this.ctx.hud.update(sessionStore.get(), this.dayState, {
+    ctx.hud.update(sessionStore.get(), this.dayState, {
       waitingCount: 0,
       maxPatienceRatio: 1,
       carriedTitle: null,
       responseRemainingMs: null,
     });
-    state.change(DAY_SUMMARY_STATE, false, this.ctx, summary);
+    // 결산 데이터를 먼저 확정한 뒤, 카메라가 있으면 페이드 아웃 후 1회 전환한다.
+    const finish = (): void => {
+      if (this.destroyed) {
+        return;
+      }
+      state.change(DAY_SUMMARY_STATE, false, ctx, summary);
+    };
+    if (this.cameraRig) {
+      void this.cameraRig.fadeOut("#000", 300).then(finish, finish);
+    } else {
+      finish();
+    }
   }
 
   private refreshHud(): void {

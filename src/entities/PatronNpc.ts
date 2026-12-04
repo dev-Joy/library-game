@@ -1,23 +1,37 @@
 /** 대기 이용자 NPC: 유형별 색상/문자, 인내심·표정·말풍선·응대 완료를 표시한다. */
-import { Renderable, input, type Renderer } from "melonjs";
+import { Renderable, Tween, input, type Renderer } from "melonjs";
 import { PATRON_VISUALS, paintAsset } from "../assets/assetRegistry";
+import { patronFrameFor, type PatronMotion } from "../assets/spriteFrames";
+import { PATRON_TYPES } from "../data/patrons";
+import { prefersReducedMotion } from "../render/motion";
+import { isEnabled } from "../services/featureFlags";
 import type { PatronTypeId } from "../types/game";
 
 export type PatronMood = "neutral" | "happy" | "angry";
 
 export class PatronNpc extends Renderable {
   private patronType: PatronTypeId;
+  private typeIndex = 0;
   private served = false;
   private mood: PatronMood = "neutral";
   private patienceRatio = 1;
   private bubble: string | null = null;
   private regular = false;
+  private animTime = 0;
+  private lastFrame = -1;
+  private lastPatience = -1;
+  private motionOffsetY = 0;
+  private approachTween: Tween | null = null;
 
   constructor(x: number, y: number, typeId: PatronTypeId, onClick?: () => void) {
     super(x, y, 44, 60);
     this.anchorPoint.set(0, 0);
     this.isKinematic = false;
     this.patronType = typeId;
+    this.typeIndex = Math.max(
+      0,
+      PATRON_TYPES.findIndex((patron) => patron.id === typeId),
+    );
     if (onClick) {
       input.registerPointerEvent("pointerdown", this, () => {
         onClick();
@@ -33,6 +47,11 @@ export class PatronNpc extends Renderable {
   setType(typeId: PatronTypeId): void {
     if (this.patronType !== typeId) {
       this.patronType = typeId;
+      this.typeIndex = Math.max(
+        0,
+        PATRON_TYPES.findIndex((patron) => patron.id === typeId),
+      );
+      this.lastFrame = -1;
     }
   }
 
@@ -45,11 +64,17 @@ export class PatronNpc extends Renderable {
   }
 
   setServed(served: boolean): void {
-    this.served = served;
+    if (this.served !== served) {
+      this.served = served;
+      this.lastFrame = -1;
+    }
   }
 
   setMood(mood: PatronMood): void {
-    this.mood = mood;
+    if (this.mood !== mood) {
+      this.mood = mood;
+      this.lastFrame = -1;
+    }
   }
 
   /** 0~1 인내심 비율. 0.3 미만이면 빨간 게이지로 표시한다. */
@@ -58,24 +83,85 @@ export class PatronNpc extends Renderable {
   }
 
   setBubble(text: string | null): void {
-    this.bubble = text;
+    if (this.bubble !== text) {
+      this.bubble = text;
+      this.lastFrame = -1;
+    }
   }
 
   /** 단골 배지 표시 여부(슬롯 고정, 유형이 바뀌어도 유지). */
   setRegular(regular: boolean): void {
     this.regular = regular;
+    this.lastFrame = -1;
+  }
+
+  /** 응대 시작 시 짧게 다가오는 모션. reduced motion이면 즉시 끝난다. */
+  playApproach(): void {
+    if (this.approachTween) {
+      try {
+        this.approachTween.stop();
+      } catch {
+        // 종료된 트윈은 무시한다.
+      }
+      this.approachTween = null;
+    }
+    this.motionOffsetY = 0;
+    if (prefersReducedMotion()) {
+      return;
+    }
+    const proxy = { y: 0 };
+    const forward = new Tween(proxy)
+      .to({ y: -8 }, { duration: 150, easing: Tween.Easing.Quadratic.Out })
+      .onUpdate(() => {
+        this.motionOffsetY = proxy.y;
+      })
+      .onComplete(() => {
+        const back = new Tween(proxy)
+          .to({ y: 0 }, { duration: 150, easing: Tween.Easing.Quadratic.In })
+          .onUpdate(() => {
+            this.motionOffsetY = proxy.y;
+          })
+          .onComplete(() => {
+            this.motionOffsetY = 0;
+            this.lastFrame = -1;
+            this.approachTween = null;
+          })
+          .start();
+        this.approachTween = back;
+      })
+      .start();
+    this.approachTween = forward;
+  }
+
+  override update(dt: number): boolean {
+    if (dt <= 0) {
+      return false;
+    }
+    this.animTime += dt;
+    // 대기/초조 프레임이 바뀔 때만 월드 리드로우를 요청한다.
+    const motion: PatronMotion = !this.served && this.patienceRatio < 0.35 ? "anxious" : "idle";
+    const frame = patronFrameFor(this.typeIndex, motion, this.animTime);
+    const patienceChanged = this.patienceRatio !== this.lastPatience;
+    const changed = frame !== this.lastFrame || patienceChanged || this.motionOffsetY !== 0;
+    this.lastFrame = frame;
+    this.lastPatience = this.patienceRatio;
+    return changed;
   }
 
   override draw(renderer: Renderer): void {
-    paintAsset(
-      renderer,
-      `patron.${this.typeId}`,
-      this.pos.x,
-      this.pos.y,
-      this.width,
-      this.height,
-      this.served ? { alpha: 0.45 } : undefined,
-    );
+    renderer.save();
+    if (this.motionOffsetY !== 0) {
+      renderer.translate(0, this.motionOffsetY);
+    }
+
+    const anxious = !this.served && this.patienceRatio < 0.35;
+    const motion: PatronMotion = this.served ? "idle" : anxious ? "anxious" : "idle";
+    paintAsset(renderer, `patron.${this.typeId}`, this.pos.x, this.pos.y, this.width, this.height, {
+      alpha: this.served ? 0.45 : 1,
+      motion,
+      frame: patronFrameFor(this.typeIndex, motion, this.animTime),
+      iso: isEnabled("iso"),
+    });
 
     if (this.regular) {
       // 단골 ★ 배지: 이름은 DayPlayStage의 슬롯 라벨이 담당하고, 여기서는 황금 배지 도형만 그린다.
@@ -122,9 +208,19 @@ export class PatronNpc extends Renderable {
       renderer.fillRect(this.pos.x - 26, this.pos.y - 24, 96, 2);
       renderer.fillRect(this.pos.x - 24, this.pos.y - 18, Math.min(88, this.bubble.length * 7), 2);
     }
+    renderer.restore();
   }
 
   dispose(): void {
+    if (this.approachTween) {
+      try {
+        this.approachTween.stop();
+      } catch {
+        // 종료된 트윈은 무시한다.
+      }
+      this.approachTween = null;
+    }
+    this.motionOffsetY = 0;
     input.releasePointerEvent("pointerdown", this);
   }
 }

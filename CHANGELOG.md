@@ -2,6 +2,27 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.5] - 2026-12-05
+
+### Added
+
+- 2.5D 사선 시점·y/z 깊이 정렬·높이 압출·접지 그림자와 순수 투영 모듈
+- Camera2d 연출 리그(데드존 팔로우·포커스 줌·셰이크·Day 페이드)와 camera 플래그
+- 월드 좌표 Tween·Particle·플로팅 텍스트 FX 및 고정 풀링(juice 플래그)
+- 절차적 CC0 스프라이트 시트 파이프라인(사서 6프레임·이용자 10종 idle/anxious)과 sprites 폴백
+- 인월드 9-slice 라벨·패널, 페이즈 색온도·비네트, iso 플래그
+- 매니페스트/투영/프레임/플래그 순수 로직 테스트 4종
+
+### Changed
+
+- melonJS 청크 분리(manualChunks)와 에셋 매니페스트·로더 도입
+- 엔티티 draw에 motion/facing/iso 옵션 전달, NPC·사서 프레임 애니메이션
+
+### Fixed
+
+- 도서 전달 피드백·포커스가 이용자 위치에서 발생하도록 좌표 수정
+- 접지 그림자 fillEllipse 인자, iso=0 롤백, reduced-motion 가드
+
 ## [0.1.4] - 2026-12-05
 
 ### Added
