@@ -9,6 +9,8 @@ import { el } from "./ui/dom";
 import { sessionStore, withLibrary } from "./state/gameSession";
 import { DAY_SUMMARY_STATE, DayPlayStage, type GameUiContext } from "./stages/DayPlayStage";
 import { DaySummaryStage } from "./stages/DaySummaryStage";
+import { audio } from "./services/audio";
+import { record } from "./services/telemetry";
 
 function bootOverlay(title: string, message: string): HTMLDivElement {
   return el("div", { className: "boot-overlay" }, [
@@ -39,13 +41,28 @@ async function bootstrap(): Promise<void> {
   app.world.backgroundColor.parseCSS("#0b1120");
 
   const hud = new HudOverlay();
-  hud.mount(hudRoot);
+  hud.mount(hudRoot, {
+    onToggleMute: (muted) => audio.setMuted(muted),
+  });
+  hud.setMuted(audio.isMuted());
   hud.update(sessionStore.get());
+
+  // 첫 사용자 제스처에서 오디오 자동재생 정책을 해제한다.
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      audio.unlock();
+    },
+    { once: true },
+  );
+
+  record({ type: "session_start", at: Date.now(), day: sessionStore.get().day });
 
   const ctx: GameUiContext = {
     app,
     hud,
     modalRoot,
+    screen,
     selectLibrary: async () => {},
   };
 

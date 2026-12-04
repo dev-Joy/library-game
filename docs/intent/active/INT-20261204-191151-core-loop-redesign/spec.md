@@ -1,6 +1,6 @@
 # Spec: 사서 게임 코어 루프 재설계: 공간 조작·동시성·게임 필
-- Intent: [INT-20261204-191151](intent.md) | Status: planned | 작성일: 2026-12-04
-- Intent updated_at: 2026-12-04T19:15:52+09:00
+- Intent: [INT-20261204-191151](intent.md) | Status: active | 작성일: 2026-12-04
+- Intent updated_at: 2026-12-04T22:05:08+09:00
 
 ## 1. 개요
 

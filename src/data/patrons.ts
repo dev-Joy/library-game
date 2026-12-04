@@ -9,53 +9,80 @@ export interface PatronType {
   name: string;
   trait: string;
   guidance: string;
+  /** 선택 전에 관찰할 수 있는 외형·행동 단서(최소 2개). */
+  clues: readonly [string, string];
 }
 
 export const PATRON_TYPES: readonly PatronType[] = [
-  { id: "expert", name: "전문가형", trait: "과시형", guidance: "칭찬·감탄, 반론 금지" },
+  {
+    id: "expert",
+    name: "전문가형",
+    trait: "과시형",
+    guidance: "칭찬·감탄, 반론 금지",
+    clues: ["전문 서적을 들고 있다", "설명을 이어가며 확인을 기다린다"],
+  },
   {
     id: "indecisive",
     name: "우유부단형",
     trait: "빙빙 돌림",
     guidance: "솔직한 생각 유도, 해결방안 제시",
+    clues: ["질문을 여러 번 바꾼다", "고개를 갸웃하며 망설인다"],
   },
   {
     id: "impatient",
     name: "빨리빨리형",
     trait: "재촉 심함",
     guidance: "시원시원한 말·빠른 행동, 지연 사유 언급 후 양해",
+    clues: ["발을 구르며 시계를 본다", "말끝을 빠르게 맺는다"],
   },
-  { id: "nitpicker", name: "트집형", trait: "사사건건 불평", guidance: "경청·사과" },
+  {
+    id: "nitpicker",
+    name: "트집형",
+    trait: "사사건건 불평",
+    guidance: "경청·사과",
+    clues: ["팔짱을 끼고 있다", "작은 안내문도 지적한다"],
+  },
   {
     id: "arrogant",
     name: "거만형",
     trait: "뽐냄·큰소리",
     guidance: "칭찬·맞장구, 장소 전환·낮은 목소리",
+    clues: ["턱을 치켜들고 있다", "목소리가 크고 주변을 둘러본다"],
   },
-  { id: "cheerful", name: "쾌활형(명랑형)", trait: "무난함", guidance: "Yes/No 분명히, 예의 유지" },
+  {
+    id: "cheerful",
+    name: "쾌활형(명랑형)",
+    trait: "무난함",
+    guidance: "Yes/No 분명히, 예의 유지",
+    clues: ["밝게 웃으며 인사한다", "대화에 리듬이 있다"],
+  },
   {
     id: "gentle",
     name: "온순형",
     trait: "저자세·속으로 날카롭게 관찰",
     guidance: "정중·온화, 빈틈없는 처리, 무응답을 해결로 착각 금지",
+    clues: ["고개를 숙이고 조용히 기다린다", "눈동자로 안내를 유심히 살핀다"],
   },
   {
     id: "skeptical",
     name: "의심형",
     trait: "재차 확인",
     guidance: "분명한 증거·근거 제시, 필요 시 책임자 응대",
+    clues: ["안내문을 사진으로 남긴다", "같은 질문을 다시 확인한다"],
   },
   {
     id: "demanding",
     name: "무조건 요구형",
     trait: "무리한 부탁",
     guidance: "입장 이해 표현 후 차근차근 납득 설명",
+    clues: ["요구 사항을 종이에 적어 온다", "양보 없는 표정이다"],
   },
   {
     id: "with_child",
     name: "어린이 동반이용자",
     trait: "어린이 관심을 본인 관심으로 여김",
     guidance: "어린이 배려 행동",
+    clues: ["어린이의 손을 잡고 있다", "아이 눈높이로 말한다"],
   },
 ];
 

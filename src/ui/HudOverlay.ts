@@ -1,4 +1,4 @@
-/** 상단 HUD 오버레이 (도서관·장서·Day·남은 시간·목표·만족도). */
+/** 상단 HUD 오버레이 (도서관·장서·Day·남은 시간·목표·만족도·대기열·든 책·응대 시간). */
 import type { DayState, GameSession } from "../types/game";
 import { dayConfig } from "../systems/dayCycleSystem";
 import { el } from "./dom";
@@ -8,6 +8,17 @@ function formatTime(ms: number): string {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+export interface HudExtras {
+  waitingCount?: number;
+  maxPatienceRatio?: number;
+  carriedTitle?: string | null;
+  responseRemainingMs?: number | null;
+}
+
+export interface HudMountOptions {
+  onToggleMute?: (muted: boolean) => void;
 }
 
 export class HudOverlay {
@@ -20,10 +31,18 @@ export class HudOverlay {
   private goal: HTMLElement | null = null;
   private satisfactionValue: HTMLElement | null = null;
   private satisfactionBar: HTMLElement | null = null;
+  private queueValue: HTMLElement | null = null;
+  private patienceBar: HTMLElement | null = null;
+  private carriedValue: HTMLElement | null = null;
+  private responseValue: HTMLElement | null = null;
+  private muteButton: HTMLButtonElement | null = null;
+  private onToggleMute: ((muted: boolean) => void) | null = null;
+  private muted = false;
 
-  mount(root: HTMLElement): void {
+  mount(root: HTMLElement, options: HudMountOptions = {}): void {
     this.destroy();
     this.root = root;
+    this.onToggleMute = options.onToggleMute ?? null;
 
     this.libraryName = el("strong", { className: "hud-value", text: "도서관 미선택" });
     this.regionName = el("span", { className: "hud-sub hud-region", text: "지역 미선택" });
@@ -33,6 +52,21 @@ export class HudOverlay {
     this.goal = el("span", { className: "hud-sub", text: "목표 0건" });
     this.satisfactionValue = el("strong", { className: "hud-value", text: "100%" });
     this.satisfactionBar = el("span", { className: "hud-bar-fill", style: { width: "100%" } });
+    this.queueValue = el("span", { className: "hud-value hud-queue-value", text: "0명" });
+    this.patienceBar = el("span", { className: "hud-bar-fill", style: { width: "100%" } });
+    this.carriedValue = el("span", { className: "hud-value hud-carried-value", text: "없음" });
+    this.responseValue = el("span", { className: "hud-timer hud-response-value", text: "--" });
+    this.muteButton = el("button", {
+      className: "hud-mute",
+      text: "🔊",
+      title: "효과음 음소거",
+      attrs: { type: "button", "aria-label": "효과음 음소거", "aria-pressed": "false" },
+      onClick: () => {
+        this.muted = !this.muted;
+        this.setMuted(this.muted);
+        this.onToggleMute?.(this.muted);
+      },
+    });
 
     const hud = el("div", { className: "hud" }, [
       el("section", { className: "hud-card hud-library" }, [
@@ -52,17 +86,33 @@ export class HudOverlay {
         ]),
         this.goal,
       ]),
+      el("section", { className: "hud-card hud-queue" }, [
+        el("div", { className: "hud-row" }, [
+          el("span", { className: "hud-label", text: "대기 민원" }),
+          this.queueValue,
+        ]),
+        el("span", { className: "hud-bar" }, [this.patienceBar]),
+        el("div", { className: "hud-row" }, [
+          el("span", { className: "hud-label", text: "든 책" }),
+          this.carriedValue,
+        ]),
+        el("div", { className: "hud-row" }, [
+          el("span", { className: "hud-label", text: "응대" }),
+          this.responseValue,
+        ]),
+      ]),
       el("section", { className: "hud-card hud-satisfaction" }, [
         el("span", { className: "hud-label", text: "이용자 만족도" }),
         this.satisfactionValue,
         el("span", { className: "hud-bar" }, [this.satisfactionBar]),
       ]),
+      el("section", { className: "hud-card hud-controls" }, [this.muteButton]),
     ]);
 
     root.append(hud);
   }
 
-  update(session: GameSession, dayState?: DayState): void {
+  update(session: GameSession, dayState?: DayState, extras: HudExtras = {}): void {
     if (!this.root) {
       return;
     }
@@ -104,6 +154,39 @@ export class HudOverlay {
     if (this.satisfactionBar) {
       this.satisfactionBar.style.width = `${satisfaction}%`;
     }
+
+    if (this.queueValue) {
+      this.queueValue.textContent = `${extras.waitingCount ?? 0}명`;
+    }
+    if (this.patienceBar) {
+      const ratio = Math.min(1, Math.max(0, extras.maxPatienceRatio ?? 1));
+      this.patienceBar.style.width = `${Math.round(ratio * 100)}%`;
+      this.patienceBar.classList.toggle("is-danger", ratio < 0.3);
+    }
+    if (this.carriedValue) {
+      this.carriedValue.textContent = extras.carriedTitle ?? "없음";
+      this.carriedValue.classList.toggle("is-carrying", Boolean(extras.carriedTitle));
+    }
+    if (this.responseValue) {
+      const remaining = extras.responseRemainingMs;
+      this.responseValue.textContent =
+        typeof remaining === "number" ? `${(Math.max(0, remaining) / 1000).toFixed(1)}초` : "--";
+      this.responseValue.classList.toggle(
+        "is-danger",
+        typeof remaining === "number" && remaining <= 2_500,
+      );
+    }
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (!this.muteButton) {
+      return;
+    }
+    this.muteButton.textContent = muted ? "🔇" : "🔊";
+    this.muteButton.title = muted ? "효과음 켜기" : "효과음 음소거";
+    this.muteButton.setAttribute("aria-label", this.muteButton.title);
+    this.muteButton.setAttribute("aria-pressed", muted ? "true" : "false");
   }
 
   destroy(): void {
@@ -117,5 +200,10 @@ export class HudOverlay {
     this.goal = null;
     this.satisfactionValue = null;
     this.satisfactionBar = null;
+    this.queueValue = null;
+    this.patienceBar = null;
+    this.carriedValue = null;
+    this.responseValue = null;
+    this.muteButton = null;
   }
 }

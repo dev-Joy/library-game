@@ -3,16 +3,19 @@
  * 정답/오답 피드백과 오류 지점(KDC/저자기호)을 표시하고, Esc·배경 클릭 시 취소한다.
  */
 import type { BookRecord } from "../types/library";
-import type { TaskKind } from "../types/game";
+import type { SortRound, TaskKind } from "../types/game";
 import { kdcClassNameOf } from "../data/kdc";
-import { el } from "./dom";
+import { el, trapFocus } from "./dom";
 import { type ShelvingRound, evaluateShelving } from "../tasks/shelvingTask";
 import { type SearchRound, evaluateSearch } from "../tasks/bookSearchTask";
 import { type LabelRound, evaluateLabel } from "../tasks/callNumberLabelTask";
+import { callNumberKeyOf } from "../tasks/sortTask";
 
 export interface TaskResult {
   ok: boolean;
   choiceId: string;
+  /** 정렬 업무 제출 결과(isbn13 순서). */
+  order?: string[];
 }
 
 export interface TaskModalOptions {
@@ -33,6 +36,10 @@ const TITLES: Record<TaskKind, { title: string; subtitle: string }> = {
   callNumber: {
     title: "청구기호 라벨 부착",
     subtitle: "KDC 분류기호와 저자기호를 조합한 라벨을 선택해 책등에 붙여 주세요.",
+  },
+  sorting: {
+    title: "청구기호 정렬",
+    subtitle: "반납 도서를 청구기호가 작은 순서부터 크게 되도록 정렬해 주세요.",
   },
 };
 
@@ -65,7 +72,11 @@ export class TaskModal {
   open(kind: "shelving", payload: ShelvingRound): Promise<TaskResult>;
   open(kind: "bookSearch", payload: SearchRound): Promise<TaskResult>;
   open(kind: "callNumber", payload: LabelRound): Promise<TaskResult>;
-  open(kind: TaskKind, payload: ShelvingRound | SearchRound | LabelRound): Promise<TaskResult> {
+  open(kind: "sorting", payload: SortRound): Promise<TaskResult>;
+  open(
+    kind: TaskKind,
+    payload: ShelvingRound | SearchRound | LabelRound | SortRound,
+  ): Promise<TaskResult> {
     if (this.resolver) {
       this.finish(EMPTY_RESULT);
     }
@@ -110,6 +121,7 @@ export class TaskModal {
           }),
         ]),
       );
+      feedbackHost.querySelector<HTMLButtonElement>(".button-primary")?.focus();
     };
 
     if (kind === "shelving") {
@@ -179,6 +191,87 @@ export class TaskModal {
         grid.append(button);
       }
       body.append(grid);
+    } else if (kind === "sorting") {
+      const round = payload as SortRound;
+      const order = [...round.books];
+      const list = el("div", { className: "task-sort-list" });
+      const renderList = (focus?: { index: number; dir: "up" | "down" }): void => {
+        list.replaceChildren(
+          ...order.map((book, index) => {
+            const up = el("button", {
+              className: "task-sort-move",
+              text: "▲",
+              title: "위로",
+              attrs: {
+                type: "button",
+                "aria-label": `${book.bookname} 위로 이동`,
+                "data-row": String(index),
+                "data-dir": "up",
+              },
+              onClick: () => {
+                if (index === 0) {
+                  return;
+                }
+                [order[index - 1], order[index]] = [order[index]!, order[index - 1]!];
+                renderList({ index: index - 1, dir: "up" });
+              },
+            });
+            const down = el("button", {
+              className: "task-sort-move",
+              text: "▼",
+              title: "아래로",
+              attrs: {
+                type: "button",
+                "aria-label": `${book.bookname} 아래로 이동`,
+                "data-row": String(index),
+                "data-dir": "down",
+              },
+              onClick: () => {
+                if (index >= order.length - 1) {
+                  return;
+                }
+                [order[index], order[index + 1]] = [order[index + 1]!, order[index]!];
+                renderList({ index: index + 1, dir: "down" });
+              },
+            });
+            return el("div", { className: "task-sort-row" }, [
+              el("span", { className: "task-sort-index", text: String(index + 1) }),
+              el("div", { className: "task-sort-label" }, [
+                el("span", { className: "task-sort-key", text: callNumberKeyOf(book) }),
+                el("span", { className: "task-sort-title", text: book.bookname || "제목 없음" }),
+              ]),
+              el("div", { className: "task-sort-actions" }, [up, down]),
+            ]);
+          }),
+        );
+        if (focus) {
+          list
+            .querySelector<HTMLButtonElement>(
+              `[data-row="${focus.index}"][data-dir="${focus.dir}"]`,
+            )
+            ?.focus();
+        }
+      };
+      renderList();
+      body.append(
+        el("p", {
+          className: "task-prompt",
+          text: "반납 카트의 책을 청구기호 순으로 정렬하고 제출하세요.",
+        }),
+        list,
+        el("button", {
+          className: "button-primary",
+          text: "정렬 제출",
+          attrs: { type: "button" },
+          onClick: () => {
+            if (answered || !this.resolver) {
+              return;
+            }
+            answered = true;
+            this.finish({ ok: true, choiceId: "", order: order.map((book) => book.isbn13) });
+          },
+        }),
+      );
     } else {
       const round = payload as LabelRound;
       correctId = round.expected.fullLabel;
@@ -260,6 +353,7 @@ export class TaskModal {
     this.overlay = overlay;
 
     const onKey = (event: KeyboardEvent): void => {
+      trapFocus(panel, event);
       if (event.key === "Escape") {
         event.preventDefault();
         this.finish(EMPTY_RESULT);
@@ -267,6 +361,12 @@ export class TaskModal {
     };
     document.addEventListener("keydown", onKey);
     this.keyHandler = onKey;
+
+    if (kind === "sorting") {
+      panel.querySelector<HTMLButtonElement>(".task-sort-move")?.focus();
+    } else {
+      panel.querySelector<HTMLButtonElement>(".task-choice, .button-primary")?.focus();
+    }
 
     return new Promise<TaskResult>((resolve) => {
       this.resolver = resolve;

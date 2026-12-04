@@ -4,6 +4,7 @@ import type { DaySummary } from "../types/game";
 import { dayConfig } from "../systems/dayCycleSystem";
 import { sessionStore, withDay } from "../state/gameSession";
 import { el } from "../ui/dom";
+import { record } from "../services/telemetry";
 import type { GameUiContext } from "./DayPlayStage";
 
 function statCard(label: string, value: string): HTMLElement {
@@ -38,6 +39,14 @@ export class DaySummaryStage extends Stage {
       attrs: { type: "button" },
       onClick: () => {
         const nextDay = summary.passed ? summary.day + 1 : summary.day;
+        if (!summary.passed) {
+          record({
+            type: "retry",
+            at: Date.now(),
+            day: summary.day,
+            payload: { completed: summary.completed, satisfaction: summary.satisfaction },
+          });
+        }
         sessionStore.update((session) => withDay(session, nextDay));
         state.change(state.USER, false, ctx);
       },

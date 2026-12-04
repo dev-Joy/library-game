@@ -1,20 +1,13 @@
 /** 랜덤 민원 발생·대기열·응대 판정 순수 로직. */
-import type { Complaint, DayConfig } from "../types/game";
+import type { Complaint, ComplaintResolution, DayConfig } from "../types/game";
 import { pickComplaint } from "../data/patrons";
+
+export type { ComplaintResolution } from "../types/game";
 
 export interface QueuedComplaint {
   id: string;
   complaint: Complaint;
   spawnedAtMs: number;
-}
-
-export interface ComplaintResolution {
-  complaintId: string;
-  patronTypeId: Complaint["patronTypeId"];
-  choiceId: string;
-  isRecommended: boolean;
-  satisfactionDelta: number;
-  feedback: string;
 }
 
 export interface ComplaintQueue {
