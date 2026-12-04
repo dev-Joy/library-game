@@ -1,0 +1,23 @@
+{
+  "name": "library-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "도서관 정보나루 기반 melonJS 사서 업무 체험 게임",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "melonjs": "^20.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0"
+  }
+}

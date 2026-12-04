@@ -1,0 +1,15 @@
+.env
+
+# dependencies / build output
+node_modules/
+dist/
+
+# test cache
+.vitest/
+
+# browser verification artifacts
+.playwright-mcp/
+
+# logs / OS files
+*.log
+.DS_Store
