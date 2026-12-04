@@ -175,7 +175,10 @@ function sanitizeMessage(message: string): string {
 }
 
 /** 공통 오류 응답 본문. 기본 메시지는 키·URL·원문을 포함하지 않는다. */
-export function errorBody(code: string, message?: string): { error: { code: string; message: string } } {
+export function errorBody(
+  code: string,
+  message?: string,
+): { error: { code: string; message: string } } {
   const fallback = DEFAULT_MESSAGES[code] ?? "요청을 처리하지 못했습니다.";
   const resolved = message ? sanitizeMessage(message) : fallback;
   return {

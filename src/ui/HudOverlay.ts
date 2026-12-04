@@ -94,7 +94,10 @@ export class HudOverlay {
       this.goal.textContent = `목표 ${cfg.targetTasks}건 · 완료 ${completed}건`;
     }
 
-    const satisfaction = Math.min(100, Math.max(0, Math.round(dayState?.satisfaction ?? session.satisfaction)));
+    const satisfaction = Math.min(
+      100,
+      Math.max(0, Math.round(dayState?.satisfaction ?? session.satisfaction)),
+    );
     if (this.satisfactionValue) {
       this.satisfactionValue.textContent = `${satisfaction}%`;
     }

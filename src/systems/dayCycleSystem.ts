@@ -1,10 +1,5 @@
 /** Day(하루 일과) 순수 상태 전이 로직. */
-import type {
-  DayConfig,
-  DayState,
-  DaySummary,
-  TaskOutcome,
-} from "../types/game";
+import type { DayConfig, DayState, DaySummary, TaskOutcome } from "../types/game";
 
 /** Day 1: 120초/8건, 이후 목표·빈도가 점진적으로 상승한다(제한 시간 최대 180초). */
 export function dayConfig(day: number): DayConfig {

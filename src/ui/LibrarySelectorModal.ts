@@ -64,21 +64,25 @@ export class LibrarySelectorModal {
       onClick: () => this.close(),
     });
 
-    const panel = el("div", { className: "modal-panel", attrs: { role: "dialog", "aria-modal": "true" } }, [
-      el("header", { className: "modal-header" }, [
-        el("div", {}, [
-          el("h2", { className: "modal-title", text: "도서관 선택" }),
-          el("p", {
-            className: "modal-subtitle",
-            text: "지역 → 세부지역 → 도서관 순으로 선택하면 소장 장서가 게임에 연동됩니다.",
-          }),
+    const panel = el(
+      "div",
+      { className: "modal-panel", attrs: { role: "dialog", "aria-modal": "true" } },
+      [
+        el("header", { className: "modal-header" }, [
+          el("div", {}, [
+            el("h2", { className: "modal-title", text: "도서관 선택" }),
+            el("p", {
+              className: "modal-subtitle",
+              text: "지역 → 세부지역 → 도서관 순으로 선택하면 소장 장서가 게임에 연동됩니다.",
+            }),
+          ]),
+          closeButton,
         ]),
-        closeButton,
-      ]),
-      this.breadcrumb,
-      this.body,
-      this.status,
-    ]);
+        this.breadcrumb,
+        this.body,
+        this.status,
+      ],
+    );
 
     this.overlay = el("div", { className: "modal-overlay" }, [panel]);
     parent.append(this.overlay);
@@ -128,7 +132,10 @@ export class LibrarySelectorModal {
   private async loadDistricts(region: RegionInfo): Promise<void> {
     this.region = region;
     this.district = null;
-    this.renderBreadcrumb([{ label: "지역", onClick: () => void this.renderRegions() }, { label: region.name }]);
+    this.renderBreadcrumb([
+      { label: "지역", onClick: () => void this.renderRegions() },
+      { label: region.name },
+    ]);
     this.setStatus(`${region.name} 세부지역을 불러오는 중…`);
     this.replaceBody(el("div", { className: "modal-loading", text: "불러오는 중…" }));
 
@@ -217,19 +224,23 @@ export class LibrarySelectorModal {
     const list = el("div", { className: "library-list" });
     for (const lib of libs) {
       list.append(
-        el("button", {
-          className: "library-item",
-          attrs: { type: "button" },
-          onClick: () => {
-            void this.selectLibrary(lib);
+        el(
+          "button",
+          {
+            className: "library-item",
+            attrs: { type: "button" },
+            onClick: () => {
+              void this.selectLibrary(lib);
+            },
           },
-        }, [
-          el("span", { className: "library-name", text: lib.libName }),
-          el("span", { className: "library-address", text: lib.address || "주소 정보 없음" }),
-          lib.closed
-            ? el("span", { className: "library-closed", text: `휴관: ${lib.closed}` })
-            : el("span", { className: "library-open", text: "선택" }),
-        ]),
+          [
+            el("span", { className: "library-name", text: lib.libName }),
+            el("span", { className: "library-address", text: lib.address || "주소 정보 없음" }),
+            lib.closed
+              ? el("span", { className: "library-closed", text: `휴관: ${lib.closed}` })
+              : el("span", { className: "library-open", text: "선택" }),
+          ],
+        ),
       );
     }
     this.replaceBody(list);

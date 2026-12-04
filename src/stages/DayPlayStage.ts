@@ -2,11 +2,14 @@
  * Day 플레이 스테이지: 게임 루프(타이머·민원 스폰), 사서 업무 3종 트리거,
  * HUD 갱신, 모달 열림 동안 시간 정지, Day 종료 시 결산 전환을 담당한다.
  */
-import { Renderable, Stage, Text, input, state } from "melonjs";
-import type { Application, Renderer } from "melonjs";
+import { Renderable, Stage, Text, input, state, type Application, type Renderer } from "melonjs";
 import type { Complaint, DayConfig, DayState, TaskKind, TaskOutcome } from "../types/game";
-import type { AssetKey } from "../assets/assetRegistry";
-import { KDC_SHELF_CLASSES, PATRON_VISUALS, paintAsset } from "../assets/assetRegistry";
+import {
+  KDC_SHELF_CLASSES,
+  PATRON_VISUALS,
+  paintAsset,
+  type AssetKey,
+} from "../assets/assetRegistry";
 import { kdcClassNameOf } from "../data/kdc";
 import { PATRON_TYPES } from "../data/patrons";
 import { BookshelfZone } from "../entities/BookshelfZone";
@@ -15,12 +18,7 @@ import { PatronNpc } from "../entities/PatronNpc";
 import { HudOverlay } from "../ui/HudOverlay";
 import { TaskModal, type TaskResult } from "../ui/TaskModal";
 import { ComplaintModal } from "../ui/ComplaintModal";
-import {
-  sessionStore,
-  withOutcome,
-  withSatisfaction,
-  withSummary,
-} from "../state/gameSession";
+import { sessionStore, withOutcome, withSatisfaction, withSummary } from "../state/gameSession";
 import {
   applyOutcome,
   createDayState,
@@ -29,7 +27,6 @@ import {
   summarize,
   tick,
 } from "../systems/dayCycleSystem";
-import type { ComplaintQueue, QueuedComplaint } from "../systems/complaintSystem";
 import {
   GENERIC_COMPLAINT_CONTEXT,
   activateNext,
@@ -38,13 +35,12 @@ import {
   dismissComplaint,
   maybeSpawn,
   resolveComplaint,
+  type ComplaintQueue,
+  type QueuedComplaint,
 } from "../systems/complaintSystem";
-import { createShelvingRound, evaluateShelving } from "../tasks/shelvingTask";
-import type { ShelvingRound } from "../tasks/shelvingTask";
-import { createSearchRound, evaluateSearch } from "../tasks/bookSearchTask";
-import type { SearchRound } from "../tasks/bookSearchTask";
-import { createLabelRound, evaluateLabel } from "../tasks/callNumberLabelTask";
-import type { LabelRound } from "../tasks/callNumberLabelTask";
+import { createShelvingRound, evaluateShelving, type ShelvingRound } from "../tasks/shelvingTask";
+import { createSearchRound, evaluateSearch, type SearchRound } from "../tasks/bookSearchTask";
+import { createLabelRound, evaluateLabel, type LabelRound } from "../tasks/callNumberLabelTask";
 
 export const DAY_SUMMARY_STATE = state.USER + 1;
 
@@ -402,9 +398,7 @@ export class DayPlayStage extends Stage {
           ...this.dayState,
           complaintsHandled: this.dayState.complaintsHandled + 1,
         };
-        sessionStore.update((session) =>
-          withSatisfaction(session, this.dayState.satisfaction),
-        );
+        sessionStore.update((session) => withSatisfaction(session, this.dayState.satisfaction));
         const delta = resolved.result.satisfactionDelta;
         this.setHint(
           `${resolved.result.isRecommended ? "좋은 응대" : "아쉬운 응대"} · 만족도 ${

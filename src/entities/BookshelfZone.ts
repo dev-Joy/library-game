@@ -1,6 +1,5 @@
 /** KDC 대분류 서가 구역: 클릭 콜백과 하이라이트를 제공한다. */
-import { Renderable, input } from "melonjs";
-import type { Renderer } from "melonjs";
+import { Renderable, input, type Renderer } from "melonjs";
 import { paintAsset, type KdcShelfClass } from "../assets/assetRegistry";
 
 export class BookshelfZone extends Renderable {

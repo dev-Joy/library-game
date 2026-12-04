@@ -71,10 +71,7 @@ function buildClues(book: BookRecord): SearchClue[] {
  * 실제 장서에서 정답 1권과 단서 1~2개, 후보 3~4권을 만든다.
  * 유효한 isbn13을 가진 장서가 없으면 null.
  */
-export function createSearchRound(
-  books: BookRecord[],
-  rand: () => number,
-): SearchRound | null {
+export function createSearchRound(books: BookRecord[], rand: () => number): SearchRound | null {
   const pool = uniqueByIsbn(books);
   if (pool.length === 0) {
     return null;

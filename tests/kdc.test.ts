@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  KDC_MAIN_CLASSES,
-  isValidClassNo,
-  kdcMainClassOf,
-  kdcClassNameOf,
-} from "../src/data/kdc";
+import { KDC_MAIN_CLASSES, isValidClassNo, kdcMainClassOf, kdcClassNameOf } from "../src/data/kdc";
 
 describe("KDC 대분류", () => {
   it("000 총류부터 900 역사까지 10개 대분류를 정의한다", () => {

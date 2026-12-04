@@ -67,7 +67,10 @@ export function authorMarkOf(authors: string, title: string): string {
   const name = authorNameOf(authors);
   const surname = firstHangulSyllable(name);
   if (surname) {
-    const code = String(CHO.indexOf(initialOf(surname) as (typeof CHO)[number]) + 1).padStart(2, "0");
+    const code = String(CHO.indexOf(initialOf(surname) as (typeof CHO)[number]) + 1).padStart(
+      2,
+      "0",
+    );
     const titleInitial = firstHangulSyllable(title);
     const mark = titleInitial ? initialOf(titleInitial) : "ㅇ";
     return `${surname}${code}${mark}`;

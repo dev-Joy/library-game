@@ -2,6 +2,18 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.1] - 2026-12-04
+
+### Added
+
+- oxlint·oxfmt 도입과 `.oxlintrc.json`·`.oxfmtrc.json` 설정으로 코드 컨벤션을 자동 강제
+- `typecheck`·`lint`·`lint:fix`·`format`·`format:check`·`check` npm 스크립트 추가
+
+### Changed
+
+- 전체 소스·테스트를 oxfmt 기준(printWidth 100, 더블쿼트, 세미콜론, 2스페이스, 트레일링 콤마, LF)으로 정규화
+- README npm 스크립트 표에 린트·포맷 명령 반영
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

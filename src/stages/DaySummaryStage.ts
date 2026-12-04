@@ -1,6 +1,5 @@
 /** Day 결산 스테이지: 처리 수·정확도·민원 점수·최종 만족도와 Pass/Retry를 표시한다. */
-import { Stage, state } from "melonjs";
-import type { Application } from "melonjs";
+import { Stage, state, type Application } from "melonjs";
 import type { DaySummary } from "../types/game";
 import { dayConfig } from "../systems/dayCycleSystem";
 import { sessionStore, withDay } from "../state/gameSession";

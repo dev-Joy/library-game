@@ -3,15 +3,9 @@
  * 인증키는 서버 프로세스에서만 주입하며 응답·로그에 노출하지 않는다.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Connect, Plugin } from "vite";
-import { loadEnv } from "vite";
+import { loadEnv, type Connect, type Plugin } from "vite";
 import type { BookRecord, DistrictInfo, ItemsResult, LibsResult } from "../src/types/library";
-import {
-  errorBody,
-  normalizeBooks,
-  normalizeDistricts,
-  normalizeLibs,
-} from "./normalize.ts";
+import { errorBody, normalizeBooks, normalizeDistricts, normalizeLibs } from "./normalize.ts";
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -144,10 +138,7 @@ export function createLibraryProxyHandler(options: ProxyOptions): Connect.NextHa
       }
       return payload;
     } catch (error) {
-      if (
-        controller.signal.aborted ||
-        (error instanceof Error && error.name === "AbortError")
-      ) {
+      if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) {
         throw new TimeoutError("upstream timeout");
       }
       if (error instanceof UpstreamError) {
@@ -310,9 +301,7 @@ export function createLibraryProxyHandler(options: ProxyOptions): Connect.NextHa
         params.endDt = range.endDt;
       }
       const key = cacheKey(pathname, new URLSearchParams(params));
-      const payload = await cached(key, () =>
-        fetchUpstream(upstreamBase, "/loanItemSrch", params),
-      );
+      const payload = await cached(key, () => fetchUpstream(upstreamBase, "/loanItemSrch", params));
       const books = normalizeBooks(payload);
       sendJson(res, 200, { numFound: books.length, books });
       return;

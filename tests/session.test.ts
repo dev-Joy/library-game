@@ -37,7 +37,18 @@ describe("withLibrary", () => {
     const next = withLibrary(
       withDay(createGameSession(), 3),
       library,
-      [{ isbn13: "1", bookname: "책", authors: "", publisher: "", publicationYear: "", classNo: "813.7", className: "", kdcMainClass: "800" }],
+      [
+        {
+          isbn13: "1",
+          bookname: "책",
+          authors: "",
+          publisher: "",
+          publicationYear: "",
+          classNo: "813.7",
+          className: "",
+          kdcMainClass: "800",
+        },
+      ],
       "popular-fallback",
     );
     expect(next.library?.libName).toBe("성현동작은도서관");
@@ -93,7 +104,7 @@ describe("sessionStore", () => {
   });
 
   it("set/update/subscribe가 동작하고 해지 후에는 알림이 없다", () => {
-    const listener = vi.fn();
+    const listener = vi.fn<() => void>();
     const unsubscribe = sessionStore.subscribe(listener);
 
     sessionStore.set(withDay(createGameSession(), 2));

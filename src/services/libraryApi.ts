@@ -87,7 +87,7 @@ export async function fetchLibraries(input: {
     })}`,
   );
   const numFound =
-    typeof response.numFound === "number" ? response.numFound : response.libs?.length ?? 0;
+    typeof response.numFound === "number" ? response.numFound : (response.libs?.length ?? 0);
   return {
     numFound,
     resultNum: typeof response.resultNum === "number" ? response.resultNum : numFound,
@@ -111,7 +111,7 @@ export async function fetchBooks(
   const holdings: ItemsResult = {
     libCode: result.libCode || libCode,
     libName: result.libName ?? "",
-    numFound: typeof result.numFound === "number" ? result.numFound : result.books?.length ?? 0,
+    numFound: typeof result.numFound === "number" ? result.numFound : (result.books?.length ?? 0),
     books: Array.isArray(result.books) ? result.books : [],
     source: "holdings",
   };

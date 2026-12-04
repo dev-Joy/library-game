@@ -67,9 +67,13 @@ export function applyComplaintContext(complaint: Complaint, ctx: ComplaintContex
   const choices = complaint.choices.map((choice) => {
     const text = fillTokens(choice.text, ctx);
     const feedback = fillTokens(choice.feedback, ctx);
-    return text === choice.text && feedback === choice.feedback ? choice : { ...choice, text, feedback };
+    return text === choice.text && feedback === choice.feedback
+      ? choice
+      : { ...choice, text, feedback };
   });
-  const changed = situation !== complaint.situation || choices.some((choice, index) => choice !== complaint.choices[index]);
+  const changed =
+    situation !== complaint.situation ||
+    choices.some((choice, index) => choice !== complaint.choices[index]);
   return changed ? { ...complaint, situation, choices } : complaint;
 }
 
@@ -94,7 +98,11 @@ export function createComplaintQueue(cfg: DayConfig, rand: () => number): Compla
  * 활성 민원 또는 대기 중 민원이 있으면 새로 스폰하지 않는다.
  * (중복 팝업 0건, 현재 상호작용 종료 후 순차 표시)
  */
-export function maybeSpawn(queue: ComplaintQueue, elapsedMs: number, rand: () => number): ComplaintQueue {
+export function maybeSpawn(
+  queue: ComplaintQueue,
+  elapsedMs: number,
+  rand: () => number,
+): ComplaintQueue {
   if (queue.active !== null || queue.pending.length > 0) {
     return queue;
   }

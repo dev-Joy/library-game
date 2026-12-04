@@ -7,11 +7,7 @@ import { LibrarySelectorModal } from "./ui/LibrarySelectorModal";
 import { HudOverlay } from "./ui/HudOverlay";
 import { el } from "./ui/dom";
 import { sessionStore, withLibrary } from "./state/gameSession";
-import {
-  DAY_SUMMARY_STATE,
-  DayPlayStage,
-  type GameUiContext,
-} from "./stages/DayPlayStage";
+import { DAY_SUMMARY_STATE, DayPlayStage, type GameUiContext } from "./stages/DayPlayStage";
 import { DaySummaryStage } from "./stages/DaySummaryStage";
 
 function bootOverlay(title: string, message: string): HTMLDivElement {

@@ -6,12 +6,9 @@ import type { BookRecord } from "../types/library";
 import type { TaskKind } from "../types/game";
 import { kdcClassNameOf } from "../data/kdc";
 import { el } from "./dom";
-import type { ShelvingRound } from "../tasks/shelvingTask";
-import { evaluateShelving } from "../tasks/shelvingTask";
-import type { SearchRound } from "../tasks/bookSearchTask";
-import { evaluateSearch } from "../tasks/bookSearchTask";
-import type { LabelRound } from "../tasks/callNumberLabelTask";
-import { evaluateLabel } from "../tasks/callNumberLabelTask";
+import { type ShelvingRound, evaluateShelving } from "../tasks/shelvingTask";
+import { type SearchRound, evaluateSearch } from "../tasks/bookSearchTask";
+import { type LabelRound, evaluateLabel } from "../tasks/callNumberLabelTask";
 
 export interface TaskResult {
   ok: boolean;
@@ -68,10 +65,7 @@ export class TaskModal {
   open(kind: "shelving", payload: ShelvingRound): Promise<TaskResult>;
   open(kind: "bookSearch", payload: SearchRound): Promise<TaskResult>;
   open(kind: "callNumber", payload: LabelRound): Promise<TaskResult>;
-  open(
-    kind: TaskKind,
-    payload: ShelvingRound | SearchRound | LabelRound,
-  ): Promise<TaskResult> {
+  open(kind: TaskKind, payload: ShelvingRound | SearchRound | LabelRound): Promise<TaskResult> {
     if (this.resolver) {
       this.finish(EMPTY_RESULT);
     }

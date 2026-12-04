@@ -25,9 +25,7 @@ describe("dayConfig", () => {
   });
 
   it("민원 발생 간격은 점점 짧아진다", () => {
-    expect(dayConfig(3).complaintIntervalSec[0]).toBeLessThan(
-      dayConfig(1).complaintIntervalSec[0],
-    );
+    expect(dayConfig(3).complaintIntervalSec[0]).toBeLessThan(dayConfig(1).complaintIntervalSec[0]);
     expect(dayConfig(3).complaintIntervalSec[1]).toBeGreaterThan(
       dayConfig(3).complaintIntervalSec[0],
     );

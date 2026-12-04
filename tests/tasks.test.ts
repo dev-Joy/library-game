@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { BookRecord } from "../src/types/library";
-import {
-  createShelvingRound,
-  evaluateShelving,
-} from "../src/tasks/shelvingTask";
+import { createShelvingRound, evaluateShelving } from "../src/tasks/shelvingTask";
 import { createSearchRound, evaluateSearch } from "../src/tasks/bookSearchTask";
-import {
-  createLabelRound,
-  evaluateLabel,
-} from "../src/tasks/callNumberLabelTask";
+import { createLabelRound, evaluateLabel } from "../src/tasks/callNumberLabelTask";
 
 function book(overrides: Partial<BookRecord> & { isbn13: string }): BookRecord {
   return {

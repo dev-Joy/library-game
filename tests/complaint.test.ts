@@ -62,7 +62,11 @@ describe("maybeSpawn", () => {
 
 describe("activateNext", () => {
   it("대기열의 첫 민원을 활성화한다", () => {
-    const queue = maybeSpawn(createComplaintQueue(cfg, () => 0), 10_000, () => 0);
+    const queue = maybeSpawn(
+      createComplaintQueue(cfg, () => 0),
+      10_000,
+      () => 0,
+    );
     const active = activateNext(queue);
     expect(active.pending).toHaveLength(0);
     expect(active.active?.id).toBe(queue.pending[0]?.id);
@@ -76,7 +80,11 @@ describe("activateNext", () => {
 
 describe("resolveComplaint", () => {
   it("활성 민원의 선택지를 확정하고 큐를 비운다", () => {
-    const queue = maybeSpawn(createComplaintQueue(cfg, () => 0), 10_000, () => 0);
+    const queue = maybeSpawn(
+      createComplaintQueue(cfg, () => 0),
+      10_000,
+      () => 0,
+    );
     const active = activateNext(queue);
     const choiceId = active.active!.complaint.choices[0]!.id;
     const { queue: next, result } = resolveComplaint(active, choiceId);
@@ -89,11 +97,20 @@ describe("resolveComplaint", () => {
   });
 
   it("존재하지 않는 선택지·활성 민원 없음은 null 결과로 무시한다", () => {
-    const queue = maybeSpawn(createComplaintQueue(cfg, () => 0), 10_000, () => 0);
+    const queue = maybeSpawn(
+      createComplaintQueue(cfg, () => 0),
+      10_000,
+      () => 0,
+    );
     const active = activateNext(queue);
 
     expect(resolveComplaint(active, "not-a-choice").result).toBeNull();
-    expect(resolveComplaint(createComplaintQueue(cfg, () => 0), "a").result).toBeNull();
+    expect(
+      resolveComplaint(
+        createComplaintQueue(cfg, () => 0),
+        "a",
+      ).result,
+    ).toBeNull();
   });
 
   it("온순형 함정 선택지는 오답으로 판정된다", () => {
@@ -117,7 +134,11 @@ describe("resolveComplaint", () => {
   });
 
   it("해결 후 예약 시각이 지나면 다음 민원을 스폰할 수 있다", () => {
-    const queue = maybeSpawn(createComplaintQueue(cfg, () => 0), 10_000, () => 0);
+    const queue = maybeSpawn(
+      createComplaintQueue(cfg, () => 0),
+      10_000,
+      () => 0,
+    );
     const active = activateNext(queue);
     const { queue: resolved } = resolveComplaint(active, active.active!.complaint.choices[0]!.id);
     const next = maybeSpawn(resolved, 20_000, () => 0);

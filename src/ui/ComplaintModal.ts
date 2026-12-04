@@ -76,9 +76,7 @@ export class ComplaintModal {
         el(
           "div",
           {
-            className: `task-feedback ${
-              choice.isRecommended ? "is-correct" : "is-wrong"
-            }`,
+            className: `task-feedback ${choice.isRecommended ? "is-correct" : "is-wrong"}`,
           },
           [
             el("strong", {

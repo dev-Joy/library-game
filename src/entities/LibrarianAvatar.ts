@@ -1,6 +1,5 @@
 /** 사서 캐릭터: 방향키/WASD 이동과 경계 클램프. */
-import { Renderable, input } from "melonjs";
-import type { Renderer } from "melonjs";
+import { Renderable, input, type Renderer } from "melonjs";
 import { paintAsset } from "../assets/assetRegistry";
 
 export interface MoveBounds {

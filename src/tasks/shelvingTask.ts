@@ -36,10 +36,7 @@ function pickBook(books: BookRecord[], rand: () => number): BookRecord | null {
  * 무작위 도서 1권과 KDC 대분류 선택지 4개(정답 포함)를 만든다.
  * 장서가 비어 있으면 null.
  */
-export function createShelvingRound(
-  books: BookRecord[],
-  rand: () => number,
-): ShelvingRound | null {
+export function createShelvingRound(books: BookRecord[], rand: () => number): ShelvingRound | null {
   const book = pickBook(books, rand);
   if (!book) {
     return null;

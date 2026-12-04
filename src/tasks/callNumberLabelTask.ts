@@ -2,11 +2,7 @@
 import type { BookRecord } from "../types/library";
 import type { CallNumber } from "../types/game";
 import { isValidClassNo } from "../data/kdc";
-import {
-  buildCallNumber,
-  makeLabelChoices,
-  validateCallNumber,
-} from "./callNumberLogic";
+import { buildCallNumber, makeLabelChoices, validateCallNumber } from "./callNumberLogic";
 
 export interface LabelRound {
   book: BookRecord;
@@ -49,10 +45,7 @@ function parseCallNumber(raw: string | undefined): CallNumber | null {
  * 실제 장서 1권과 청구기호 라벨 선택지 4개(정답 포함)를 만든다.
  * `callNumber` 실값이 있으면 우선 사용하고, 없으면 class_no/저자/서명으로 생성한다.
  */
-export function createLabelRound(
-  books: BookRecord[],
-  rand: () => number,
-): LabelRound | null {
+export function createLabelRound(books: BookRecord[], rand: () => number): LabelRound | null {
   const pool = books.filter((book) => Boolean(book?.isbn13));
   if (pool.length === 0) {
     return null;
@@ -65,8 +58,7 @@ export function createLabelRound(
   const book = source[index] ?? source[0]!;
 
   const expected =
-    parseCallNumber(book.callNumber) ??
-    buildCallNumber(book.classNo, book.authors, book.bookname);
+    parseCallNumber(book.callNumber) ?? buildCallNumber(book.classNo, book.authors, book.bookname);
   const choices = makeLabelChoices(expected, rand, 4);
   return { book, expected, choices };
 }

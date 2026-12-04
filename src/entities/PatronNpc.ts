@@ -1,6 +1,5 @@
 /** 대기 이용자 NPC: 유형별 색상/문자와 응대 완료 상태를 표시한다. */
-import { Renderable } from "melonjs";
-import type { Renderer } from "melonjs";
+import { Renderable, type Renderer } from "melonjs";
 import { PATRON_VISUALS, paintAsset } from "../assets/assetRegistry";
 import type { PatronTypeId } from "../types/game";
 

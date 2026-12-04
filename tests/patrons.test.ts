@@ -50,28 +50,27 @@ describe("COMPLAINTS", () => {
       expect(complaint.choices.length).toBeLessThanOrEqual(4);
       const recommended = complaint.choices.filter((choice) => choice.isRecommended);
       expect(recommended).toHaveLength(1);
-      expect(complaint.choices.filter((choice) => !choice.isRecommended).length).toBeGreaterThanOrEqual(1);
-      expect(new Set(complaint.choices.map((choice) => choice.id)).size).toBe(complaint.choices.length);
+      expect(
+        complaint.choices.filter((choice) => !choice.isRecommended).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(new Set(complaint.choices.map((choice) => choice.id)).size).toBe(
+        complaint.choices.length,
+      );
     }
   });
 
   it("모든 오답은 만족도를 떨어뜨리고 정답은 떨어뜨리지 않는다", () => {
     for (const complaint of COMPLAINTS) {
       for (const choice of complaint.choices) {
-        if (choice.isRecommended) {
-          expect(choice.satisfactionDelta).toBeGreaterThanOrEqual(0);
-        } else {
-          expect(choice.satisfactionDelta).toBeLessThan(0);
-        }
+        const isNonNegative = choice.satisfactionDelta >= 0;
+        expect(isNonNegative).toBe(choice.isRecommended);
         expect(choice.feedback.length).toBeGreaterThan(0);
       }
     }
   });
 
   it("온순형 민원에는 침묵/무응답을 해결로 처리하는 오답 선택지가 있다", () => {
-    const gentleComplaints = COMPLAINTS.filter(
-      (complaint) => complaint.patronTypeId === "gentle",
-    );
+    const gentleComplaints = COMPLAINTS.filter((complaint) => complaint.patronTypeId === "gentle");
     expect(gentleComplaints.length).toBeGreaterThanOrEqual(1);
     for (const complaint of gentleComplaints) {
       const trap = complaint.choices.find(
