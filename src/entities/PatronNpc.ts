@@ -11,6 +11,7 @@ export class PatronNpc extends Renderable {
   private mood: PatronMood = "neutral";
   private patienceRatio = 1;
   private bubble: string | null = null;
+  private regular = false;
 
   constructor(x: number, y: number, typeId: PatronTypeId, onClick?: () => void) {
     super(x, y, 44, 60);
@@ -60,6 +61,11 @@ export class PatronNpc extends Renderable {
     this.bubble = text;
   }
 
+  /** 단골 배지 표시 여부(슬롯 고정, 유형이 바뀌어도 유지). */
+  setRegular(regular: boolean): void {
+    this.regular = regular;
+  }
+
   override draw(renderer: Renderer): void {
     paintAsset(
       renderer,
@@ -70,6 +76,17 @@ export class PatronNpc extends Renderable {
       this.height,
       this.served ? { alpha: 0.45 } : undefined,
     );
+
+    if (this.regular) {
+      // 단골 ★ 배지: 이름은 DayPlayStage의 슬롯 라벨이 담당하고, 여기서는 황금 배지 도형만 그린다.
+      const badgeX = this.pos.x - 6;
+      const badgeY = this.pos.y - 16;
+      renderer.setColor("#facc15");
+      renderer.fillRect(badgeX, badgeY, 16, 16);
+      renderer.setColor("#78350f");
+      renderer.fillRect(badgeX + 7, badgeY + 3, 2, 10);
+      renderer.fillRect(badgeX + 3, badgeY + 7, 10, 2);
+    }
 
     if (!this.served) {
       const barWidth = this.width;

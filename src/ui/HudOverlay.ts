@@ -1,6 +1,7 @@
-/** 상단 HUD 오버레이 (도서관·장서·Day·남은 시간·목표·만족도·대기열·든 책·응대 시간). */
-import type { DayState, GameSession } from "../types/game";
+/** 상단 HUD 오버레이 (도서관·장서·Day·페이즈·남은 시간·목표·만족도·대기열·든 책·응대 시간). */
+import type { DayPhaseState, DayState, GameSession } from "../types/game";
 import { dayConfig } from "../systems/dayCycleSystem";
+import { PHASE_GOALS, PHASE_LABELS, phaseAt } from "../systems/dayPhase";
 import { el } from "./dom";
 
 function formatTime(ms: number): string {
@@ -15,6 +16,9 @@ export interface HudExtras {
   maxPatienceRatio?: number;
   carriedTitle?: string | null;
   responseRemainingMs?: number | null;
+  phase?: DayPhaseState;
+  returnCount?: number;
+  holdCount?: number;
 }
 
 export interface HudMountOptions {
@@ -27,6 +31,10 @@ export class HudOverlay {
   private regionName: HTMLElement | null = null;
   private bookCount: HTMLElement | null = null;
   private dayLabel: HTMLElement | null = null;
+  private phaseBadge: HTMLElement | null = null;
+  private phaseLabel: HTMLElement | null = null;
+  private phaseRemaining: HTMLElement | null = null;
+  private phaseGoal: HTMLElement | null = null;
   private remaining: HTMLElement | null = null;
   private goal: HTMLElement | null = null;
   private satisfactionValue: HTMLElement | null = null;
@@ -35,6 +43,9 @@ export class HudOverlay {
   private patienceBar: HTMLElement | null = null;
   private carriedValue: HTMLElement | null = null;
   private responseValue: HTMLElement | null = null;
+  private reputationValue: HTMLElement | null = null;
+  private budgetValue: HTMLElement | null = null;
+  private returnHoldValue: HTMLElement | null = null;
   private muteButton: HTMLButtonElement | null = null;
   private onToggleMute: ((muted: boolean) => void) | null = null;
   private muted = false;
@@ -56,6 +67,16 @@ export class HudOverlay {
     this.patienceBar = el("span", { className: "hud-bar-fill", style: { width: "100%" } });
     this.carriedValue = el("span", { className: "hud-value hud-carried-value", text: "없음" });
     this.responseValue = el("span", { className: "hud-timer hud-response-value", text: "--" });
+    this.phaseLabel = el("strong", { className: "phase-badge-label", text: "개관 준비" });
+    this.phaseRemaining = el("span", { className: "phase-badge-time", text: "--:--" });
+    this.phaseBadge = el("div", { className: "phase-badge" }, [
+      this.phaseLabel,
+      this.phaseRemaining,
+    ]);
+    this.phaseGoal = el("span", { className: "phase-goal", text: "단계 목표 · 반납 정리" });
+    this.reputationValue = el("strong", { className: "hud-meta-value", text: "50" });
+    this.budgetValue = el("strong", { className: "hud-meta-value", text: "500" });
+    this.returnHoldValue = el("span", { className: "hud-return-hold", text: "반납 0 · 예약 0" });
     this.muteButton = el("button", {
       className: "hud-mute",
       text: "🔊",
@@ -80,6 +101,8 @@ export class HudOverlay {
           el("span", { className: "hud-label", text: "진행" }),
           this.dayLabel,
         ]),
+        this.phaseBadge,
+        this.phaseGoal,
         el("div", { className: "hud-row" }, [
           el("span", { className: "hud-label", text: "남은 시간" }),
           this.remaining,
@@ -105,6 +128,17 @@ export class HudOverlay {
         el("span", { className: "hud-label", text: "이용자 만족도" }),
         this.satisfactionValue,
         el("span", { className: "hud-bar" }, [this.satisfactionBar]),
+      ]),
+      el("section", { className: "hud-card hud-meta" }, [
+        el("div", { className: "hud-row" }, [
+          el("span", { className: "hud-label", text: "평판" }),
+          this.reputationValue,
+        ]),
+        el("div", { className: "hud-row" }, [
+          el("span", { className: "hud-label", text: "예산" }),
+          this.budgetValue,
+        ]),
+        this.returnHoldValue,
       ]),
       el("section", { className: "hud-card hud-controls" }, [this.muteButton]),
     ]);
@@ -142,6 +176,32 @@ export class HudOverlay {
     if (this.goal) {
       const completed = dayState?.completed ?? 0;
       this.goal.textContent = `목표 ${cfg.targetTasks}건 · 완료 ${completed}건`;
+    }
+
+    const phase = extras.phase ?? phaseAt(dayState?.elapsedMs ?? 0, cfg.durationSec);
+    if (this.phaseLabel) {
+      this.phaseLabel.textContent = PHASE_LABELS[phase.phase];
+    }
+    if (this.phaseRemaining) {
+      this.phaseRemaining.textContent = formatTime(phase.phaseRemainingMs);
+    }
+    if (this.phaseGoal) {
+      this.phaseGoal.textContent = `단계 목표 · ${PHASE_GOALS[phase.phase]}`;
+    }
+    if (this.phaseBadge) {
+      this.phaseBadge.classList.toggle("is-opening", phase.phase === "opening");
+      this.phaseBadge.classList.toggle("is-peak", phase.phase === "peak");
+      this.phaseBadge.classList.toggle("is-closing", phase.phase === "closing");
+    }
+
+    if (this.reputationValue) {
+      this.reputationValue.textContent = `${session.reputation ?? 50}`;
+    }
+    if (this.budgetValue) {
+      this.budgetValue.textContent = `${session.budget ?? 500}`;
+    }
+    if (this.returnHoldValue) {
+      this.returnHoldValue.textContent = `반납 ${extras.returnCount ?? 0} · 예약 ${extras.holdCount ?? 0}`;
     }
 
     const satisfaction = Math.min(
@@ -196,6 +256,10 @@ export class HudOverlay {
     this.regionName = null;
     this.bookCount = null;
     this.dayLabel = null;
+    this.phaseBadge = null;
+    this.phaseLabel = null;
+    this.phaseRemaining = null;
+    this.phaseGoal = null;
     this.remaining = null;
     this.goal = null;
     this.satisfactionValue = null;
@@ -204,6 +268,9 @@ export class HudOverlay {
     this.patienceBar = null;
     this.carriedValue = null;
     this.responseValue = null;
+    this.reputationValue = null;
+    this.budgetValue = null;
+    this.returnHoldValue = null;
     this.muteButton = null;
   }
 }

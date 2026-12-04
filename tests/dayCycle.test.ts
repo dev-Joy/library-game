@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyAttempt,
   applyOutcome,
   createDayState,
   dayConfig,
@@ -82,6 +83,23 @@ describe("applyOutcome / isGoalReached", () => {
       state = applyOutcome(state, { kind: "callNumber", correct: true, bookIsbn13: String(i) });
     }
     expect(isGoalReached(state, cfg)).toBe(true);
+  });
+});
+
+describe("applyAttempt", () => {
+  it("정답은 completed, 오답은 wrong으로 집계한다", () => {
+    const base = createDayState(dayConfig(1));
+    const correct = applyAttempt(base, true);
+    const wrong = applyAttempt(correct, false);
+    expect(wrong.completed).toBe(1);
+    expect(wrong.wrong).toBe(1);
+    expect(base.completed).toBe(0);
+    expect(base.wrong).toBe(0);
+  });
+
+  it("종료된 Day는 동일 참조를 반환한다", () => {
+    const ended = tick(createDayState(dayConfig(1)), 999_999);
+    expect(applyAttempt(ended, true)).toBe(ended);
   });
 });
 

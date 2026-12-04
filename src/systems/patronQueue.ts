@@ -12,11 +12,13 @@ import type {
 import { pickComplaint } from "../data/patrons";
 import { MAX_WAITING, PATIENCE_MAX_MS, PATIENCE_MIN_MS } from "./balance";
 
-function intervalMs(intervalSec: [number, number], rand: () => number): number {
+function intervalMs(intervalSec: [number, number], rand: () => number, scale = 1): number {
   const [minSec, maxSec] = intervalSec;
   const span = Math.max(0, maxSec - minSec);
   const offset = Math.min(span, Math.floor(Math.min(1, Math.max(0, rand())) * (span + 1)));
-  return Math.max(1, minSec + offset) * 1000;
+  const baseMs = Math.max(1, minSec + offset) * 1000;
+  const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  return Math.max(1, Math.round(baseMs * safeScale));
 }
 
 /** 표시용 선택지 순서·ID를 무작위화해 정답 위치/ID 추론을 막는다(FR-7). */
@@ -41,14 +43,30 @@ function rollPatience(rand: () => number): number {
   return PATIENCE_MIN_MS + offset;
 }
 
-export function createPatronRuntime(cfg: DayConfig, rand: () => number): ComplaintRuntime {
+export function createPatronRuntime(
+  cfg: DayConfig,
+  rand: () => number,
+  intervalScale = 1,
+): ComplaintRuntime {
   return {
     entries: [],
     activeId: null,
-    nextSpawnAtMs: intervalMs(cfg.complaintIntervalSec, rand),
+    nextSpawnAtMs: intervalMs(cfg.complaintIntervalSec, rand, intervalScale),
     intervalSec: [cfg.complaintIntervalSec[0], cfg.complaintIntervalSec[1]],
     resolved: [],
+    intervalScale,
   };
+}
+
+/** 페이즈 밀도 배율을 교체한다. 이미 예약된 스폰 시각은 소급 변경하지 않는다. */
+export function setIntervalScale(
+  runtime: ComplaintRuntime,
+  intervalScale: number,
+): ComplaintRuntime {
+  if (runtime.intervalScale === intervalScale) {
+    return runtime;
+  }
+  return { ...runtime, intervalScale };
 }
 
 /** 대기 인원이 상한 미만이고 예약 시각이 지났으면 대기자 1명을 추가한다. */
@@ -61,7 +79,8 @@ export function spawnPatron(
     return runtime;
   }
   const occupied = runtime.entries.filter((entry) => entry.state !== "leaving").length;
-  const nextSpawnAtMs = elapsedMs + intervalMs(runtime.intervalSec, rand);
+  const nextSpawnAtMs =
+    elapsedMs + intervalMs(runtime.intervalSec, rand, runtime.intervalScale ?? 1);
   if (occupied >= MAX_WAITING) {
     return { ...runtime, nextSpawnAtMs };
   }

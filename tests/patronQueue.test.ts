@@ -8,6 +8,7 @@ import {
   createPatronRuntime,
   pruneLeaving,
   resolvePatron,
+  setIntervalScale,
   spawnPatron,
   tickPatronPatience,
   waitingCount,
@@ -165,5 +166,39 @@ describe("activatePatron / resolvePatron / abandon", () => {
     runtime = tickPatronPatience(runtime, PATIENCE_MAX_MS + 1);
     expect(waitingCount(runtime)).toBe(0);
     expect(pruneLeaving(runtime).entries).toHaveLength(0);
+  });
+});
+
+describe("페이즈 민원 밀도(intervalScale)", () => {
+  it("scale 1(기본값)은 기존 간격 10_000ms와 동일하다", () => {
+    expect(createPatronRuntime(cfg, () => 0).nextSpawnAtMs).toBe(10_000);
+    expect(createPatronRuntime(cfg, () => 0, 1).nextSpawnAtMs).toBe(10_000);
+  });
+
+  it("scale 0.75는 7_500ms, 1.2는 12_000ms로 비례 적용한다", () => {
+    expect(createPatronRuntime(cfg, () => 0, 0.75).nextSpawnAtMs).toBe(7_500);
+    expect(createPatronRuntime(cfg, () => 0, 1.2).nextSpawnAtMs).toBe(12_000);
+  });
+
+  it("setIntervalScale은 동일 값이면 동일 참조, 다르면 복사본을 반환한다", () => {
+    const runtime = createPatronRuntime(cfg, () => 0);
+    expect(setIntervalScale(runtime, 1)).toBe(runtime);
+
+    const scaled = setIntervalScale(runtime, 0.75);
+    expect(scaled).not.toBe(runtime);
+    expect(scaled.intervalScale).toBe(0.75);
+    expect(runtime.intervalScale).toBe(1);
+  });
+
+  it("이미 예약된 스폰 시각은 소급 변경하지 않고 다음 간격부터 적용한다", () => {
+    const runtime = setIntervalScale(
+      createPatronRuntime(cfg, () => 0),
+      0.75,
+    );
+    expect(runtime.nextSpawnAtMs).toBe(10_000);
+
+    const spawned = spawnPatron(runtime, 10_000, () => 0);
+    expect(spawned.entries).toHaveLength(1);
+    expect(spawned.nextSpawnAtMs).toBe(17_500);
   });
 });

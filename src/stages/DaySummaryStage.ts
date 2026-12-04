@@ -1,7 +1,9 @@
 /** Day 결산 스테이지: 처리 수·정확도·민원 점수·최종 만족도와 Pass/Retry를 표시한다. */
 import { Stage, state, type Application } from "melonjs";
 import type { DaySummary } from "../types/game";
+import { regularNameOf } from "../data/regulars";
 import { dayConfig } from "../systems/dayCycleSystem";
+import { PHASE_LABELS } from "../systems/dayPhase";
 import { sessionStore, withDay } from "../state/gameSession";
 import { el } from "../ui/dom";
 import { record } from "../services/telemetry";
@@ -12,6 +14,10 @@ function statCard(label: string, value: string): HTMLElement {
     el("span", { className: "summary-stat-label", text: label }),
     el("strong", { className: "summary-stat-value", text: value }),
   ]);
+}
+
+function signed(value: number): string {
+  return `${value >= 0 ? "+" : ""}${value}`;
 }
 
 export class DaySummaryStage extends Stage {
@@ -30,8 +36,70 @@ export class DaySummaryStage extends Stage {
     this.overlay?.remove();
 
     const cfg = dayConfig(summary.day);
+    const currentSession = sessionStore.get();
     const verdictClass = summary.passed ? "is-pass" : "is-retry";
     const verdictText = summary.passed ? "통과 · Pass" : "재도전 · Retry";
+
+    const phaseRow =
+      summary.phases && summary.phases.length > 0
+        ? el("div", { className: "summary-phases" }, [
+            el("span", { className: "summary-stat-label", text: "페이즈별 진행" }),
+            ...summary.phases.map((phase) =>
+              el("div", { className: "summary-phase" }, [
+                el("span", { className: "summary-phase-label", text: PHASE_LABELS[phase.phase] }),
+                el("span", {
+                  className: "summary-phase-value",
+                  text: `${phase.completed} 완료 / ${phase.attempts} 시도`,
+                }),
+              ]),
+            ),
+          ])
+        : null;
+
+    const metaItems: HTMLElement[] = [];
+    if (typeof currentSession.reputation === "number") {
+      metaItems.push(
+        el("span", {
+          className: "summary-meta-item",
+          text: `현재 평판 ${currentSession.reputation}`,
+        }),
+      );
+    }
+    if (summary.reputationDelta !== undefined) {
+      metaItems.push(
+        el("span", {
+          className: "summary-meta-item",
+          text: `평판 ${signed(summary.reputationDelta)}`,
+        }),
+      );
+    }
+    if (typeof currentSession.budget === "number") {
+      metaItems.push(
+        el("span", {
+          className: "summary-meta-item",
+          text: `현재 예산 ${currentSession.budget}`,
+        }),
+      );
+    }
+    if (summary.budgetDelta !== undefined) {
+      metaItems.push(
+        el("span", {
+          className: "summary-meta-item",
+          text: `예산 ${signed(summary.budgetDelta)}`,
+        }),
+      );
+    }
+    const metaRow =
+      metaItems.length > 0 ? el("div", { className: "summary-meta" }, metaItems) : null;
+
+    const regularsMet = summary.regularsMet ?? [];
+    const regularsRow = el("div", { className: "summary-regulars" }, [
+      el("span", { className: "summary-stat-label", text: "만난 단골" }),
+      el("span", {
+        className: "summary-regulars-list",
+        text: regularsMet.length > 0 ? regularsMet.map(regularNameOf).join(" · ") : "없음",
+      }),
+    ]);
 
     const primaryButton = el("button", {
       className: "button-primary",
@@ -77,6 +145,9 @@ export class DaySummaryStage extends Stage {
         statCard("민원 점수", `${summary.complaintScore}%`),
         statCard("최종 만족도", `${summary.satisfaction}%`),
       ]),
+      ...(phaseRow ? [phaseRow] : []),
+      ...(metaRow ? [metaRow] : []),
+      ...(regularsRow ? [regularsRow] : []),
       el("p", {
         className: "summary-message",
         text: summary.passed

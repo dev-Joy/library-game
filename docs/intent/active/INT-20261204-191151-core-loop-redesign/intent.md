@@ -5,7 +5,7 @@ status: active
 priority: P2
 created: 2026-12-04
 updated: 2026-12-04
-updated_at: 2026-12-04T22:05:08+09:00
+updated_at: 2026-12-04T23:45:52+09:00
 ---
 
 # Intent: 사서 게임 코어 루프 재설계: 공간 조작·동시성·게임 필
@@ -49,6 +49,7 @@ updated_at: 2026-12-04T22:05:08+09:00
 - D-07: 1차 버티컬 슬라이스에 주스 패스(효과음·트윈·플로팅 텍스트·NPC 반응)와 계측/플레이테스트를 포함한다 — 근거: 코어 루프와 피드백을 함께 검증해야 '재미' 가설을 확인 가능 / 폐기 대안: 주스·계측을 독립 intent로 분리.
 - D-08: 도구는 Tiled(맵), Aseprite/CC0 에셋(스프라이트), Web Audio/Howler(사운드), Figma(페이퍼 프로토타입), Google Sheets(밸런싱), Vitest/Playwright/Chrome DevTools(검증), 5명 think-aloud(플레이테스트)를 사용한다 — 근거: 현재 스택 재사용·최소 의존성 / 폐기 대안: 새 엔진 도입.
 - D-09: 이번 intent는 1차 버티컬 슬라이스로 한정하고, 하루 리듬·리얼리즘·메타는 별도 intent에서 다룬다 — 근거: 코어 루프 가설을 먼저 검증 / 폐기 대안: 전체 로드맵 단일 intent.
+- D-10: T-06을 "5명 플레이테스트"에서 "재미 검증 하네스(퍼널 지표 뷰·밸런스 오버라이드·헤드리스 봇 3전략) + 5명 think-aloud"로 확장한다 — 근거: 텔레메트리와 밸런스 초안 상수는 이미 있으나 이를 읽고 조정하는 루프가 없어 재미 가설을 검증할 수 없음 / 폐기 대안: 별도 검증 intent 신설(중복·게이트 분산) 또는 육안 플레이테스트만 유지.
 - 참조: `src/stages/DayPlayStage.ts:154` — `interactionActive` 동안 `tick`·`maybeSpawn`을 호출하지 않아 모달 중 시간이 정지한다.
 - 참조: `src/stages/DayPlayStage.ts:287` — `startTask`가 업무 종류별 라운드를 생성하고 모달로 진입한다.
 - 참조: `src/stages/DayPlayStage.ts:324` — `runTask`가 `modal.open` 결과 choiceId로 정답을 판정하고 만족도를 조정한다.
@@ -68,7 +69,10 @@ updated_at: 2026-12-04T22:05:08+09:00
 - 참조: `src/assets/assetRegistry.ts:353` — `paintAsset`이 모든 엔티티 그리기의 단일 진입점이며 `:345` `setAssetPainter`로 교체 가능하다.
 - 참조: `src/state/gameSession.ts:70` — `sessionStore`는 메모리 단일 객체+구독자 Set 기반(영속화 없음).
 - 참조: 사운드 — `src/` 전체 `audio|sound|sfx|howl` 검색 결과 0건(없음).
-- 참조: 저장 — `localStorage|sessionStorage|indexedDB` 검색 결과 0건(없음).
+- 참조: 저장 — `src/systems/progressStore.ts:5` `PROGRESS_STORAGE_KEY='library-game.progress.v1'`(localStorage, 미가용 시 메모리 폴백, `:148`·`:166` 저장) — 작성 시점 "저장 0건" 기록은 이후 구현으로 대체됨.
+- 참조: 계측 — `src/services/telemetry.ts:8` `TELEMETRY_STORAGE_KEY='library-game.telemetry.v1'`, `:9` `TELEMETRY_MAX_EVENTS=500`; 9종 이벤트(`session_start`·`task_*`·`complaint_*`·`day_end`·`retry`)를 쌓지만 집계·열람 화면은 0건.
+- 참조: 밸런스 — `src/systems/balance.ts:5` `PATIENCE_MIN_MS=20_000`·`:7` `RESPONSE_LIMIT_MS=8_000`·`:10` `MAX_WAITING=4` 초안 상수, 모듈 주석에 "T-06 결과에 따라 조정" 명시.
+- 참조: 플래그 — `src/services/featureFlags.ts:5` `FeatureFlag = "spatial" | "audio" | "telemetry" | "juice"` + URL 쿼리/localStorage 오버라이드 패턴(밸런스 오버라이드에 재사용).
 - 범위 밖·전제: 모바일·터치, 멀티플레이, 외부 배포 인프라, 실제 도서관 행정 시스템 연동, 세션 저장/이어하기, 그래픽 에셋 최종 교체. 전제: 데스크톱 최신 브라우저와 기존 정보나루 API 키.
 - 환경·재현: macOS, Node 22.22.0, `npm run dev`(포트 5173), `npm test`(9파일 99건), `npm run build`, 기존 번들 `dist/assets/index-w742m27d.js` 1,053,733 bytes.
 - 인계 지시: `z_skill_intent_to_specplan`으로 `spec.md`·`plan.md`를 작성하고 미해결 질문을 확정한 뒤, T-01(계측) → T-02(공간 조작) → T-03(대기열) → T-04(응대 리스크) → T-05(주스) → T-06(플레이테스트) 순으로 구현한다.
@@ -86,5 +90,5 @@ updated_at: 2026-12-04T22:05:08+09:00
 - [x] T-03 [P1] 민원 동시성: 카운터 대기열·인내심 게이지·응대 중 시간 흐름·우선순위 선택·이탈 페널티.
 - [x] T-04 [P1] 응대 리스크 선택: 관찰 단서, 톤/행동 선택, 유형별 효과 차등.
 - [x] T-05 [P1] 주스 패스: 효과음 5종, 트윈, 플로팅 텍스트, NPC 표정/말풍선, 카메라 연출.
-- [ ] T-06 [P2] 밸런싱·플레이테스트: 5명 think-aloud 2회, 세션 길이·취소율·재도전율 비교, 수치 조정.
+- [ ] T-06 [P2] 재미 검증 하네스 + 밸런싱·플레이테스트: `?debug=funnel` 퍼널 뷰(세션→첫 업무→첫 민원→Day 종료→재도전 전환율·Day별 이탈 지점), `balance.ts` 쿼리 오버라이드(`?patience=30&response=6&waiting=3`), 느림·보통·공격적 3전략 헤드리스 봇(신규 의존성 0, Vitest), 5명 think-aloud 2회와 "억울했다" 원인 귀속(내 조작/내 선택/난이도) 분류로 상수 확정.
 - [x] T-07 [P2] 회귀 검증: Vitest 순수 로직, Playwright 주요 플로우, 60fps, 키보드 접근성. — 2026-12-04 검증: lint/typecheck/129 tests/build exit 0, 브라우저 주요 흐름·콘솔 error 0·120fps·키보드 E 전달 확인

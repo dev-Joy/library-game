@@ -26,6 +26,8 @@ export type AssetKey =
   | "desk"
   | "cart"
   | "labelDesk"
+  | "returnCart"
+  | "holdShelf"
   | "librarian"
   | ShelfAssetKey
   | PatronAssetKey;
@@ -291,6 +293,8 @@ function createPrototypePainterImpl(): AssetPainter {
         key === "desk" ||
         key === "cart" ||
         key === "labelDesk" ||
+        key === "returnCart" ||
+        key === "holdShelf" ||
         key === "librarian" ||
         isShelfKey(key) ||
         isPatronKey(key)
@@ -312,6 +316,10 @@ function createPrototypePainterImpl(): AssetPainter {
         paintCart(renderer, x, y, w, h);
       } else if (key === "labelDesk") {
         paintLabelDesk(renderer, x, y, w, h);
+      } else if (key === "returnCart") {
+        paintCart(renderer, x, y, w, h);
+      } else if (key === "holdShelf") {
+        paintDesk(renderer, x, y, w, h);
       } else if (key === "librarian") {
         paintLibrarian(renderer, x, y, w, h);
       } else if (isShelfKey(key)) {

@@ -9,6 +9,7 @@
   --accent-strong: #0ea5e9;
   --danger: #f87171;
   --success: #4ade80;
+  --warning: #fbbf24;
 }
 
 * {
@@ -1021,6 +1022,38 @@ body {
   align-self: flex-end;
 }
 
+/* ---------- 반납 · 예약 업무 패널 ---------- */
+.hold-request {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.07);
+}
+
+.hold-request strong {
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.hold-request-title {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.hold-request-meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.hold-candidates {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
 /* ---------- 게임 필(juice) ---------- */
 .juice-layer {
   position: absolute;
@@ -1163,4 +1196,128 @@ body {
   color: var(--accent);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* ---------- 페이즈 배지 · 평판/예산 메타 ---------- */
+.phase-badge {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--accent);
+}
+
+.phase-badge.is-opening {
+  border-color: rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--accent);
+}
+
+.phase-badge.is-peak {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.12);
+  color: var(--danger);
+}
+
+.phase-badge.is-closing {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.12);
+  color: var(--warning);
+}
+
+.phase-badge-label {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.phase-badge-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.phase-goal {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hud-meta {
+  min-width: 170px;
+}
+
+.hud-meta-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.hud-return-hold {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-phases {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.8);
+}
+
+.summary-phase {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.summary-phase-label {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.summary-phase-value {
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-meta,
+.summary-regulars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.65);
+}
+
+.summary-meta-item {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.summary-regulars-list {
+  color: var(--muted);
+  font-size: 13px;
 }

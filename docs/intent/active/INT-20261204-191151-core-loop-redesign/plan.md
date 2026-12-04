@@ -1,6 +1,6 @@
 # Plan: 사서 게임 코어 루프 재설계: 공간 조작·동시성·게임 필
 - Intent: [INT-20261204-191151](intent.md) | Tier: 3 | 작성일: 2026-12-04
-- Intent updated_at: 2026-12-04T22:05:08+09:00
+- Intent updated_at: 2026-12-04T23:45:52+09:00
 - Spec: [spec.md](spec.md)
 
 ## 1. Tier 산정
@@ -52,11 +52,14 @@
 - **검증**: 오디오 차단 폴백, reduced motion 즉시 완료, 키보드만으로 AC-12 수행.
 - **롤백**: `audioEnabled`/`juiceEnabled` 플래그 off.
 
-### Step 7 — 밸런싱·플레이테스트 (T-06)
-- **변경 내용**: 5명 think-aloud 2회, 세션 길이·취소율·재도전율 비교, 상수(`PATIENCE_*`/`RESPONSE_LIMIT_MS`/페널티) 조정.
-- **대상 파일**: `src/systems/balance.ts`(초안 상수 모듈), 플레이테스트 결과는 사용자 지정 경로에 기록(저장소에 `docs/works/`가 없으면 생성하지 않는다).
-- **검증**: 지표 전/후 비교표, 첫 업무 20초·세션 10분·취소율 20% 미만·재도전 50% 가설 대조.
-- **롤백**: 상수 모듈만 이전 값으로 되돌림.
+### Step 7 — 재미 검증 하네스·밸런싱·플레이테스트 (T-06)
+- **변경 내용 — 퍼널 뷰**: `?debug=funnel`에서 텔레메트리를 5단계(세션 시작 → 첫 업무 → 첫 민원 → Day 종료 → 재도전) 전환율과 Day별 이탈 지점으로 집계해 표시하는 개발 전용 오버레이. `telemetry` 플래그 off 또는 이벤트 0건이면 안내만 표시한다.
+- **변경 내용 — 밸런스 오버라이드**: `src/systems/balance.ts`에 `?patience=30&response=6&waiting=3` 쿼리(및 localStorage) 오버라이드를 추가하고, 기본값·허용 범위(인내심 10~60초, 응대 3~15초, 대기 1~5명)를 순수 함수로 검증한다.
+- **변경 내용 — 헤드리스 봇**: 느림·보통·공격적 3전략이 Day를 시뮬레이션해 전략별 통과율·평균 만족도·이탈 건수·세션 길이를 산출한다. 신규 의존성 0, Vitest로 고정하고 결과 표를 콘솔/문서로 남긴다.
+- **변경 내용 — 사람 검증**: 5명 think-aloud 2회. "억울했다" 발언을 원인 귀속(내 조작/내 선택/난이도)별로 분류하고 그 결과로 상수를 확정한다.
+- **대상 파일**: `src/ui/FunnelOverlay.ts`(신규), `src/systems/balanceSim.ts`(신규), `src/systems/balance.ts`, `tests/balance.test.ts`·`tests/balanceSim.test.ts`(신규), `src/main.ts`, `src/ui/styles.css`. 플레이테스트 결과는 저장소에 `docs/works/`가 없으면 생성하지 않는다.
+- **검증**: AC-15·AC-16, 지표 전/후 비교표, 첫 업무 20초·세션 10분·취소율 20% 미만·재도전 50% 가설 대조, `npm test` 회귀 0.
+- **롤백**: `?debug` 미사용·상수 기본값 복귀로 기존 동작 유지(게임 경로에 상시 오버헤드 0).
 
 ### Step 8 — 회귀·전수 검증 (T-07)
 - **변경 내용**: 전체 정적/테스트/빌드, Playwright 주요 플로우, 콘솔 error 0, 60fps 측정.
@@ -73,7 +76,7 @@
 | T-03 민원 동시성 | Step 4 | 2~4명이 동시 대기하고 응대 중에도 인내심·Day 시간이 감소하며 이탈 페널티가 1회 적용된다. |
 | T-04 응대 리스크 | Step 5 | 단서 2개 이상·정답 사전 비노출·선택지 효과 차등·지침 피드백이 성립한다. |
 | T-05 주스 | Step 6 | 효과음 5종·트윈·플로팅 텍스트·NPC 반응·음소거·reduced motion이 동작한다. |
-| T-06 밸런싱·플레이테스트 | Step 7 | 5명×2회 결과로 상수를 조정하고 지표 비교표를 남긴다. |
+| T-06 재미 검증 하네스·밸런싱·플레이테스트 | Step 7 | 퍼널 뷰·쿼리 오버라이드·3전략 봇이 동작하고, 5명×2회 결과로 상수를 확정해 지표 비교표를 남긴다. |
 | T-07 회귀 검증 | Step 8 | lint/typecheck/test/build exit 0, E2E 주요 플로우 통과, 콘솔 error 0, 60fps. |
 
 ## 4. 검증 계획 (DoD)
@@ -104,6 +107,8 @@
 | AC-12 | 키보드 E2E | 6·8 |
 | AC-13 | 기존 99건 회귀 | 8 |
 | AC-14 | lint/typecheck/test/build + 콘솔 | 8 |
+| AC-15 | 퍼널 뷰 렌더 + 플래그 off 폴백 | 7 |
+| AC-16 | 오버라이드 단위 + 봇 시뮬레이션 단위 | 7 |
 
 ## 5. 리스크 · 파급
 
@@ -116,6 +121,7 @@
 | 기존 테스트 회귀 | 중간 | 높음 | optional 필드만 추가, 99건 유지 | 2–5·8 |
 | 접근성 미달 | 중간 | 중간 | AC-12 선검증 | 6 |
 | 텔레메트리 프라이버시 | 낮음 | 높음 | 로컬 전용·PII 0·500건 | 1 |
+| 검증 하네스 과설계 | 중간 | 중간 | 퍼널 뷰·쿼리 오버라이드·3전략 봇 3기능으로 한정, 신규 의존성 0 | 7 |
 
 - **Blast radius(변경 파일군)**: `src/stages/DayPlayStage.ts`, `src/entities/{LibrarianAvatar,BookshelfZone,PatronNpc}.ts`, `src/tasks/{sortTask(신규),callNumberLogic,bookSearchTask}`, `src/systems/{complaintSystem,patronQueue(신규),dayCycleSystem}.ts`, `src/state/gameSession.ts`, `src/ui/{TaskModal,ComplaintModal,HudOverlay,styles.css,JuiceLayer(신규)}`, `src/assets/assetRegistry.ts`, `src/data/patrons.ts`, `src/types/{game,library}.ts`, `src/services/{telemetry,audio,featureFlags,balance}(신규)`, `src/main.ts`, `tests/*`.
 - **하위 호환**: `TaskOutcome`/`DayState`/`GameSession`은 optional 필드 추가만. 신규 기능은 피처 플래그로 기본 off 가능(회귀 시 즉시 복귀).

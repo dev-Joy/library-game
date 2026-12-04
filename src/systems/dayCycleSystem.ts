@@ -44,15 +44,19 @@ export function tick(state: DayState, deltaMs: number): DayState {
   };
 }
 
-export function applyOutcome(state: DayState, outcome: TaskOutcome): DayState {
+export function applyAttempt(state: DayState, correct: boolean): DayState {
   if (state.status === "ended") {
     return state;
   }
   return {
     ...state,
-    completed: state.completed + (outcome.correct ? 1 : 0),
-    wrong: state.wrong + (outcome.correct ? 0 : 1),
+    completed: state.completed + (correct ? 1 : 0),
+    wrong: state.wrong + (correct ? 0 : 1),
   };
+}
+
+export function applyOutcome(state: DayState, outcome: TaskOutcome): DayState {
+  return applyAttempt(state, outcome.correct);
 }
 
 export function isGoalReached(state: DayState, cfg: DayConfig): boolean {

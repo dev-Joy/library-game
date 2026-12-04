@@ -6,7 +6,8 @@ import { Application, state } from "melonjs";
 import { LibrarySelectorModal } from "./ui/LibrarySelectorModal";
 import { HudOverlay } from "./ui/HudOverlay";
 import { el } from "./ui/dom";
-import { sessionStore, withLibrary } from "./state/gameSession";
+import { applyProgress, sessionStore, withLibrary } from "./state/gameSession";
+import { createProgress, loadProgress } from "./systems/progressStore";
 import { DAY_SUMMARY_STATE, DayPlayStage, type GameUiContext } from "./stages/DayPlayStage";
 import { DaySummaryStage } from "./stages/DaySummaryStage";
 import { audio } from "./services/audio";
@@ -69,12 +70,16 @@ async function bootstrap(): Promise<void> {
   const selector = new LibrarySelectorModal({
     root: modalRoot,
     onSelected: (selection) => {
+      const libCode = selection.library.libCode;
       sessionStore.update((current) =>
-        withLibrary(current, selection.library, selection.books, selection.source, {
-          code: selection.region.code,
-          name: selection.region.name,
-          dtlRegionName: selection.district?.name,
-        }),
+        applyProgress(
+          withLibrary(current, selection.library, selection.books, selection.source, {
+            code: selection.region.code,
+            name: selection.region.name,
+            dtlRegionName: selection.district?.name,
+          }),
+          loadProgress(libCode) ?? createProgress(libCode),
+        ),
       );
       state.change(state.USER, false, ctx);
     },
