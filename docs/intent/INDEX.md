@@ -5,13 +5,12 @@
 ## 요약
 | 상태 | planned | active | hold | done | cancel | **합계** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 건수 | 2 | 2 | 0 | 1 | 0 | **5** |
+| 건수 | 1 | 2 | 0 | 2 | 0 | **5** |
 
 ## Planned (미착수)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
 | :--- | :--- | :--- | :--- | :--- |
 | [INT-20261204-225053](planned/INT-20261204-225053-melonjs-presentation-layer/intent.md) | melonJS 2.5D 사선 시점·연출·표현 계층 고도화 | P2 | 0/9 | 2026-12-05 |
-| [INT-20261205-002020](planned/INT-20261205-002020-hud-panel-redesign/intent.md) | HUD·패널 정보구조·비주얼 리디자인 (4코너 HUD) | P2 | 0/6 | 2026-12-05 |
 
 ## Active (작업 중)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
@@ -27,6 +26,7 @@
 | ID | 제목 | 완료일 | 결과 요약 |
 | :--- | :--- | :--- | :--- |
 | [INT-20261203-004114](done/INT-20261203-004114-melonjs-librarian-game/intent.md) | 도서관 정보나루 기반 melonJS 사서 업무 체험 게임 | 2026-12-04 | Step 1~8 전체 구현·Tier 3 검증(tsc·vitest 99건·build·브라우저 콘솔 0건)·정합성 PASS |
+| [INT-20261205-002020](done/INT-20261205-002020-hud-panel-redesign/intent.md) | HUD·패널 정보구조·비주얼 리디자인 (4코너 HUD) | 2026-12-05 | 4코너 HUD·패널 그릇·토큰·초상·모션 구현, 217 테스트·브라우저 검증·정합성 PASS_WITH_NOTES |
 
 ## Cancelled (취소)
 | ID | 제목 | 취소 사유 | 취소일 |
