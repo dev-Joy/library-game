@@ -1,6 +1,6 @@
 # Plan: melonJS 2.5D 사선 시점·연출·표현 계층 고도화
 - Intent: [INT-20261204-225053](intent.md) | Tier: 3 | 작성일: 2026-12-04
-- Intent updated_at: 2026-12-05T00:16:18+09:00
+- Intent updated_at: 2026-12-06T14:33:21+09:00
 - Spec: [spec.md](spec.md)
 
 ## 1. Tier 산정
@@ -21,6 +21,7 @@
 
 ### Step 0 — 프리플라이트(착수 차단 해제)
 - active `INT-20261204-191151-core-loop-redesign` 완료 확인(`docs/intent/active/` 비움 또는 `done/` 이동 확인). 미완료면 **착수 중단**.
+  - **블로커 면제(2026-12-06, 사용자 승인)**: `INT-20261204-191151`·`INT-20261204-191152`는 코드가 이미 머지(`27003ed`·`67c5f67`)되어 동일 Stage/엔티티 파일 충돌 위험이 해소됐다. 두 intent의 문서 상태 전이는 별도 후속으로 두고 본 intent 착수 블로커를 면제한다. 잔여 리스크: 두 intent가 `active/`로 남아 INDEX 태스크 집계가 실제 구현과 다르게 보인다.
 - dirty 트리(수정 10개 파일, HEAD `27003ed`)에서 spec §3의 `경로:라인` **±0행 재확인**. 드리프트 시 spec 정정 후 진행(코드 수정 0건 상태에서).
 - 기준선 측정: 환경(macOS, Node 22.22.0, 포트 5173)에서 `npm run check`, `npm test`(18파일/185케이스), `npm run build` → `dist/assets/index-UAMGGkqU.js` 1,106,215 B, CSS 17,088 B, 콘솔 에러 0 기록.
 - **검증**: 위 4개 종료 코드 0 + 기준선 수치 기록. **롤백**: 없음(읽기/측정만).
@@ -98,10 +99,12 @@
 1. `npm run check` 종료 코드 0(strict TS·lint·format).
 2. `npm test` 종료 코드 0 — 기존 18파일/185케이스 유지 + 신규 순수 로직 테스트 통과.
 3. `npm run build` 종료 코드 0, `chunkSizeWarningLimit` 경고 0, 번들 before(1,106,215 B)/after 기록.
+   - 실측(2026-12-06): JS after 1,138,325 B(`index-CB4aPvh0.js` 138,730 B + `melonjs-CHIYL-D7.js` 999,595 B) = **+32,110 B(+2.90%)**, CSS after 23,928 B = **+6,840 B**. 최대 청크 999,595 B < `chunkSizeWarningLimit` 1,200,000 B, 경고 0.
 4. 브라우저 콘솔 에러 0건, WebGL2·Canvas 최소 2백엔드에서 정상 렌더.
 5. `prefers-reduced-motion: reduce`에서 셰이크/페이드/파티클 이동 0, 결과 표시 유지.
 6. 플래그 롤백 4종(`?camera=0`·`?sprites=0`·`?juice=0`·`?iso=0`) 각각 해당 계층만 비활성.
 7. FPS 30초 표본 before/after 무회귀(60fps 목표).
+   - 실측(2026-12-06, macOS·Chromium·120Hz): **before 프록시**(`?camera=0&sprites=0&juice=0&iso=0`, WebGL2, 30초 표본) 평균 **115.0 fps**, **after**(표현 계층 on, WebGPU, 30초 표본) 평균 **120.0 fps**(50ms 초과 프레임 0). 60fps 목표·무회귀 충족. ※ before는 플래그 4종 off 프록시이며 백엔드가 달라 절대 비교가 아닌 회귀 없음 판정 근거로 사용.
 8. HUD·모달·결산 DOM 유지, 매니페스트 전 항목 `license`·`source` 기재.
 9. `zAgent-conformance-reviewer` 2-pass `PASS` 또는 `PASS_WITH_NOTES`(비차단 근거 1줄).
 10. `iso` on에서 3/4 사선·y 깊이 정렬·압출·그림자가 적용되고 히트 판정이 시각 위치와 일치, `?iso=0`에서 기존 정면 배치로 복귀.

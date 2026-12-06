@@ -1407,6 +1407,48 @@ body {
   width: auto;
 }
 
+.hud-slackoff {
+  min-width: 168px;
+}
+
+.hud-slackoff[hidden] {
+  display: none;
+}
+
+.hud-slackoff.is-suspicious {
+  border-color: rgba(251, 191, 36, 0.65);
+}
+
+.hud-slackoff.is-chasing {
+  border-color: rgba(248, 113, 113, 0.85);
+  box-shadow:
+    0 0 0 1px rgba(248, 113, 113, 0.35),
+    0 12px 30px rgba(2, 6, 23, 0.35);
+}
+
+.hud-slackoff-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-slackoff-count {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.hud-slackoff-alert {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hud-slackoff.is-chasing .hud-slackoff-alert {
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+.hud-slackoff.is-suspicious .hud-slackoff-alert {
+  color: #fcd34d;
+}
+
 .hud-library .hud-value {
   max-width: 100%;
 }

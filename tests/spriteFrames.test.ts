@@ -49,6 +49,18 @@ describe("frameFor", () => {
     expect(frameFor("walk", -100)).toBe(frameFor("walk", 0));
     expect(frameFor("idle", Number.NaN)).toBe(frameFor("idle", 0));
   });
+
+  it("pickup/work 전용 프레임은 대기 프레임과 다르다", () => {
+    const idleFrames = new Set<number>();
+    for (let elapsed = 0; elapsed < 2_000; elapsed += 50) {
+      idleFrames.add(frameFor("idle", elapsed));
+    }
+    for (const elapsed of [0, 250, 500, 1_000]) {
+      expect(idleFrames.has(frameFor("pickup", elapsed))).toBe(false);
+      expect(idleFrames.has(frameFor("work", elapsed))).toBe(false);
+    }
+    expect(frameFor("pickup", 0)).not.toBe(frameFor("work", 0));
+  });
 });
 
 describe("patronFrameFor", () => {

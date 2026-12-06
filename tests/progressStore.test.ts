@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { REGULARS } from "../src/data/regulars";
 import type { DaySummary } from "../src/types/game";
 import {
+  BUDGET_PASS_BASE,
+  BUDGET_PER_COMPLETED,
   DEFAULT_BUDGET,
   DEFAULT_REPUTATION,
   PROGRESS_STORAGE_KEY,
+  REPUTATION_PASS_DELTA,
   applyMetaOutcome,
   clearProgress,
   createProgress,
@@ -328,6 +331,31 @@ describe("applyMetaOutcome", () => {
     );
     saveProgress(next);
     expect(loadProgress("1001")?.satisfaction).toBe(89);
+  });
+
+  it("몰래 딴짓 보너스를 delta에 가산하고 재적용해도 1회만 반영한다(멱등)", () => {
+    const progress = createProgress("1001");
+    const summary = summaryOf({ completed: 3, bonusReputation: 1, bonusBudget: 2 });
+    const expectedReputationDelta = REPUTATION_PASS_DELTA + 1;
+    const expectedBudgetDelta = BUDGET_PASS_BASE + 3 * BUDGET_PER_COMPLETED + 2;
+
+    expect(metaDeltasOf(progress, summary)).toEqual({
+      reputationDelta: expectedReputationDelta,
+      budgetDelta: expectedBudgetDelta,
+    });
+
+    const next = applyMetaOutcome(progress, summary);
+    expect(next.reputation).toBe(DEFAULT_REPUTATION + expectedReputationDelta);
+    expect(next.budget).toBe(DEFAULT_BUDGET + expectedBudgetDelta);
+    expect(applyMetaOutcome(next, summary)).toBe(next);
+  });
+
+  it("평판 99에서 보너스 1을 더해도 상한 100으로 클램프한다", () => {
+    const progress = { ...createProgress("1001"), reputation: 99 };
+    const summary = summaryOf({ bonusReputation: 1 });
+
+    expect(metaDeltasOf(progress, summary).reputationDelta).toBe(1);
+    expect(applyMetaOutcome(progress, summary).reputation).toBe(100);
   });
 });
 

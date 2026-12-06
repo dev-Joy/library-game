@@ -1,5 +1,11 @@
 /** 상단 HUD 오버레이 (도서관·장서·Day·페이즈·남은 시간·목표·만족도·대기열·든 책·응대 시간). */
-import type { DayPhaseState, DayState, GameSession, PatronTypeId } from "../types/game";
+import type {
+  DayPhaseState,
+  DayState,
+  GameSession,
+  PatronTypeId,
+  SlackOffHudState,
+} from "../types/game";
 import { dayConfig } from "../systems/dayCycleSystem";
 import { PHASE_GOALS, PHASE_LABELS, phaseAt } from "../systems/dayPhase";
 import { el } from "./dom";
@@ -74,7 +80,15 @@ export interface HudExtras {
   holdCount?: number;
   /** 좌하 대기열 칩에 쓸 이용자 유형 목록(최대 6개 표시). */
   queuePatrons?: PatronTypeId[];
+  slackOff?: SlackOffHudState | null;
 }
+
+/** 몰래 딴짓 경계 상태 문구. */
+const SLACK_OFF_ALERT_LABELS: Record<SlackOffHudState["alert"], string> = {
+  calm: "순찰 중",
+  suspicious: "수상한 낌새",
+  chasing: "추격 중!",
+};
 
 export interface HudMountOptions {
   onToggleMute?: (muted: boolean) => void;
@@ -97,6 +111,10 @@ export class HudOverlay {
   private satisfactionValue: HTMLElement | null = null;
   private satisfactionBar: HTMLElement | null = null;
   private satisfactionCard: HTMLElement | null = null;
+  private slackOffCard: HTMLElement | null = null;
+  private slackOffRemaining: HTMLElement | null = null;
+  private slackOffCollected: HTMLElement | null = null;
+  private slackOffAlert: HTMLElement | null = null;
   private queueValue: HTMLElement | null = null;
   private queueChips: HTMLElement | null = null;
   private chipsKey = "";
@@ -265,10 +283,30 @@ export class HudOverlay {
     this.queueChips = el("div", { className: "hud-chips" });
     queueCard.append(this.queueChips);
 
+    this.slackOffRemaining = el("strong", {
+      className: "hud-value hud-slackoff-time",
+      text: "--:--",
+    });
+    this.slackOffCollected = el("span", { className: "hud-slackoff-count", text: "0/0" });
+    this.slackOffAlert = el("span", { className: "hud-slackoff-alert", text: "순찰 중" });
+    const slackOffCard = el("section", { className: "hud-card hud-slackoff" }, [
+      el("div", { className: "hud-row" }, [
+        el("span", { className: "hud-label", text: "몰래 딴짓" }),
+        this.slackOffCollected,
+      ]),
+      el("div", { className: "hud-row" }, [
+        el("span", { className: "hud-label", text: "남은 시간" }),
+        this.slackOffRemaining,
+      ]),
+      this.slackOffAlert,
+    ]);
+    slackOffCard.hidden = true;
+    this.slackOffCard = slackOffCard;
+
     root.append(
       el("div", { className: "hud-region hud-tl" }, [libraryCard, dayCard]),
       ringHost,
-      el("div", { className: "hud-region hud-tr" }, [satisfactionCard, controlsCard]),
+      el("div", { className: "hud-region hud-tr" }, [satisfactionCard, slackOffCard, controlsCard]),
       el("div", { className: "hud-region hud-bl" }, [queueCard]),
       el("div", { className: "hud-region hud-br" }, [metaCard]),
     );
@@ -393,6 +431,24 @@ export class HudOverlay {
         typeof remaining === "number" && remaining <= 2_500,
       );
     }
+
+    const slackOff = extras.slackOff ?? null;
+    if (this.slackOffCard) {
+      this.slackOffCard.hidden = !slackOff;
+    }
+    if (slackOff) {
+      if (this.slackOffRemaining) {
+        this.slackOffRemaining.textContent = formatTime(slackOff.remainingMs);
+      }
+      if (this.slackOffCollected) {
+        this.slackOffCollected.textContent = `${slackOff.collected}/${slackOff.total}`;
+      }
+      if (this.slackOffAlert) {
+        this.slackOffAlert.textContent = SLACK_OFF_ALERT_LABELS[slackOff.alert];
+      }
+      this.slackOffCard?.classList.toggle("is-suspicious", slackOff.alert === "suspicious");
+      this.slackOffCard?.classList.toggle("is-chasing", slackOff.alert === "chasing");
+    }
   }
 
   /** Day 번호가 바뀌면 HUD 전체에 페이드·슬라이드를 1회 재생한다. */
@@ -459,6 +515,10 @@ export class HudOverlay {
     this.satisfactionValue = null;
     this.satisfactionBar = null;
     this.satisfactionCard = null;
+    this.slackOffCard = null;
+    this.slackOffRemaining = null;
+    this.slackOffCollected = null;
+    this.slackOffAlert = null;
     this.queueValue = null;
     this.queueChips = null;
     this.chipsKey = "";

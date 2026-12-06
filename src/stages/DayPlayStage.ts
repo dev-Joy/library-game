@@ -26,6 +26,7 @@ import type {
   PatronQueueEntry,
   RealisticTaskKind,
   ReturnRound,
+  SlackOffHudState,
   TaskKind,
   TaskOutcome,
 } from "../types/game";
@@ -40,6 +41,7 @@ import { PATRON_TYPES } from "../data/patrons";
 import { briefingForDay, memoryForDay, regularsForDay, type RegularSeed } from "../data/regulars";
 import { BookshelfZone } from "../entities/BookshelfZone";
 import { LibrarianAvatar } from "../entities/LibrarianAvatar";
+import { PatrolNpc } from "../entities/PatrolNpc";
 import { PatronNpc } from "../entities/PatronNpc";
 import { HudOverlay } from "../ui/HudOverlay";
 import { TaskModal, type TaskResult } from "../ui/TaskModal";
@@ -91,6 +93,8 @@ import {
   ABANDON_PENALTY,
   PATIENCE_ZERO_PENALTY,
   RESPONSE_LIMIT_MS,
+  SLACK_OFF_MIN_ELAPSED_MS,
+  SLACK_OFF_TRIGGER_CHANCE,
   TASK_PENALTY,
   TASK_REWARD,
 } from "../systems/balance";
@@ -107,6 +111,16 @@ import { createLabelRound, evaluateLabel, type LabelRound } from "../tasks/callN
 import { createSortRound, evaluateSort } from "../tasks/sortTask";
 import { createReturnRound, evaluateReturn } from "../tasks/returnTask";
 import { createHoldRound, evaluateHold } from "../tasks/holdTask";
+import {
+  SLACK_OFF_PLAY_AREA,
+  collectSnacks,
+  createSlackOffConfig,
+  createSlackOffRound,
+  scoreRound,
+  shouldStartSlackOff,
+  tickSlackOff,
+  type SlackOffState,
+} from "../minigames/slackOff";
 import { isEnabled } from "../services/featureFlags";
 import { audio } from "../services/audio";
 import { record } from "../services/telemetry";
@@ -242,11 +256,45 @@ class WorkStation extends Renderable {
   }
 
   override draw(renderer: Renderer): void {
-    paintAsset(renderer, this.asset, this.pos.x, this.pos.y, this.width, this.height);
+    paintAsset(renderer, this.asset, this.pos.x, this.pos.y, this.width, this.height, {
+      iso: isEnabled("iso"),
+    });
   }
 
   dispose(): void {
     input.releasePointerEvent("pointerdown", this);
+  }
+}
+
+/** 몰래 딴짓 간식(도넛) 토큰: 16×16, 중심 좌표로 배치한다. */
+class SnackToken extends Renderable {
+  private collected = false;
+
+  constructor(cx: number, cy: number) {
+    super(cx - 8, cy - 8, 16, 16);
+    this.anchorPoint.set(0, 0);
+    this.isKinematic = false;
+  }
+
+  setCollected(collected: boolean): void {
+    if (this.collected === collected) {
+      return;
+    }
+    this.collected = collected;
+    this.isDirty = true;
+  }
+
+  override draw(renderer: Renderer): void {
+    if (this.collected) {
+      return;
+    }
+    paintAsset(renderer, "snack", this.pos.x, this.pos.y, this.width, this.height, {
+      iso: isEnabled("iso"),
+    });
+  }
+
+  dispose(): void {
+    this.collected = true;
   }
 }
 
@@ -269,6 +317,10 @@ const RETURN_REWARD = 2;
 const HOLD_REWARD = 3;
 /** 단골 짧은 대화(기억 문구) 유지 시간. */
 const REGULAR_DIALOGUE_MS = 4_000;
+/** 사서 1회성 액션 프레임(pickup/work) 재생 시간. */
+const AVATAR_ACTION_MS = 420;
+/** 몰래 딴짓 규칙 설정(balance 상수 고정). */
+const SLACK_OFF_CONFIG = createSlackOffConfig();
 
 export class DayPlayStage extends Stage {
   private ctx: GameUiContext | null = null;
@@ -324,6 +376,12 @@ export class DayPlayStage extends Stage {
   private atmospherePhase: DayPhase | null = null;
   private ending = false;
   private lastFocus: { x: number; y: number } | null = null;
+  private slackOff: SlackOffState | null = null;
+  private slackOffNpc: PatrolNpc | null = null;
+  private slackOffSnacks: SnackToken[] = [];
+  private slackOffRolled = false;
+  private slackOffHintShown = false;
+  private slackOffBonus: { reputation: number; budget: number } | null = null;
 
   override onResetEvent(app: Application, ...args: unknown[]): void {
     const ctx = args[0] as GameUiContext | undefined;
@@ -353,6 +411,12 @@ export class DayPlayStage extends Stage {
     this.responseDeadline = 0;
     this.suppressSkipPenalty = false;
     this.interactPrev = false;
+    this.slackOff = null;
+    this.slackOffNpc = null;
+    this.slackOffSnacks = [];
+    this.slackOffRolled = false;
+    this.slackOffHintShown = false;
+    this.slackOffBonus = null;
     this.spatialEnabled = isEnabled("spatial");
 
     app.world.reset();
@@ -383,7 +447,8 @@ export class DayPlayStage extends Stage {
     });
     this.returnModal = new ReturnCartModal({ root: ctx.modalRoot });
     this.holdModal = new HoldShelfModal({ root: ctx.modalRoot });
-    this.juice = isEnabled("juice") ? new JuiceLayer(ctx.screen) : null;
+    // DOM 주스 레이어는 `?juice=0`에서도 유지한다(DOM 폴백). 월드 FX만 플래그로 게이트한다.
+    this.juice = new JuiceLayer(ctx.screen);
 
     this.buildScene(app);
     const reduced = prefersReducedMotion();
@@ -439,10 +504,15 @@ export class DayPlayStage extends Stage {
         this.runtime,
         COMPLAINT_INTERVAL_MULTIPLIER[this.dayPhase.phase],
       );
-      this.runtime = spawnPatron(this.runtime, this.dayState.elapsedMs, Math.random);
+      const slackOffRunning = this.slackOffActive();
+      if (!slackOffRunning) {
+        this.runtime = spawnPatron(this.runtime, this.dayState.elapsedMs, Math.random);
+      }
 
       const before = this.runtime;
-      this.runtime = tickPatronPatience(this.runtime, dt);
+      if (!slackOffRunning) {
+        this.runtime = tickPatronPatience(this.runtime, dt);
+      }
       const abandoned = countNewlyAbandoned(before, this.runtime);
       if (abandoned > 0) {
         this.adjustSatisfaction(-PATIENCE_ZERO_PENALTY * abandoned);
@@ -461,6 +531,27 @@ export class DayPlayStage extends Stage {
       }
 
       this.updatePatronVisuals();
+
+      if (
+        isEnabled("minigame") &&
+        !this.slackOffRolled &&
+        !this.slackOff &&
+        this.dayState.elapsedMs >= SLACK_OFF_MIN_ELAPSED_MS &&
+        this.canStartSlackOff()
+      ) {
+        const start = shouldStartSlackOff(
+          Math.random,
+          this.dayState.elapsedMs,
+          this.slackOffRolled,
+          SLACK_OFF_TRIGGER_CHANCE,
+        );
+        // 확률 실패도 재시도하지 않는다(하루 1회 판정).
+        this.slackOffRolled = true;
+        if (start) {
+          this.startSlackOff();
+        }
+      }
+      this.updateSlackOff(dt);
 
       if (this.dayState.status === "ended" || isGoalReached(this.dayState, this.cfg)) {
         this.endDay();
@@ -486,6 +577,7 @@ export class DayPlayStage extends Stage {
     this.returnActive = false;
     this.holdActive = false;
     this.legacyInteractionActive = false;
+    this.abortSlackOff();
 
     this.taskModal?.close();
     this.complaintModal?.close();
@@ -558,9 +650,6 @@ export class DayPlayStage extends Stage {
       addSceneChild(createLabelPanel(x, y, w, h), z);
     };
     const addStationLabel = (station: WorkStation, text: string, width: number): void => {
-      if (!iso) {
-        return;
-      }
       addPanel(station.pos.x + 8, station.pos.y + 8, width, 24, STATION_LABEL_DEPTH);
       const label = new Text(station.pos.x + 18, station.pos.y + 13, {
         font: "sans-serif",
@@ -587,9 +676,7 @@ export class DayPlayStage extends Stage {
       this.shelves.push(zone);
       addSceneChild(zone, depthOf(zone.pos.y, zone.height));
 
-      if (iso) {
-        addPanel(x + 4, y + 110, 116, 24, LABEL_DEPTH);
-      }
+      addPanel(x + 4, y + 110, 116, 24, LABEL_DEPTH);
       const label = new Text(x + 8, y + 116, {
         font: "sans-serif",
         size: 12,
@@ -670,9 +757,7 @@ export class DayPlayStage extends Stage {
     addSceneChild(avatar, depthOf(avatar.pos.y, avatar.height));
     input.bindKey(input.KEY.E, INTERACT_ACTION);
 
-    if (iso) {
-      addPanel(30, 680, 1010, 32, HINT_DEPTH);
-    }
+    addPanel(30, 680, 1010, 32, HINT_DEPTH);
     this.hintText = new Text(40, 688, {
       font: "sans-serif",
       size: 16,
@@ -710,6 +795,9 @@ export class DayPlayStage extends Stage {
   }
 
   private handleInteract(): void {
+    if (this.blockSlackOffInteraction()) {
+      return;
+    }
     if (
       this.ended ||
       this.legacyInteractionActive ||
@@ -842,6 +930,9 @@ export class DayPlayStage extends Stage {
     if (this.ended) {
       return;
     }
+    if (this.blockSlackOffInteraction()) {
+      return;
+    }
     if (!this.spatialEnabled) {
       void this.startLegacyTask("shelving");
       return;
@@ -866,6 +957,7 @@ export class DayPlayStage extends Stage {
     const from = this.centerOf(this.cartStation);
     const to = this.avatarCenter();
     this.worldFx?.motion("pickup", from.x, from.y, to.x, to.y);
+    this.avatar?.playAction("pickup", AVATAR_ACTION_MS);
     this.burstAt(from.x, from.y, "pickup");
     this.setHint(
       `'${round.book.bookname}'을(를) 들었습니다. 분류기호 ${round.book.classNo || "000"}에 맞는 서가로 옮기세요.`,
@@ -875,6 +967,9 @@ export class DayPlayStage extends Stage {
 
   private onReturnClick(): void {
     if (this.ended) {
+      return;
+    }
+    if (this.blockSlackOffInteraction()) {
       return;
     }
     if (!this.spatialEnabled) {
@@ -912,6 +1007,9 @@ export class DayPlayStage extends Stage {
 
   private onHoldClick(): void {
     if (this.ended) {
+      return;
+    }
+    if (this.blockSlackOffInteraction()) {
       return;
     }
     if (!this.spatialEnabled) {
@@ -1015,6 +1113,9 @@ export class DayPlayStage extends Stage {
     if (this.ended) {
       return;
     }
+    if (this.blockSlackOffInteraction()) {
+      return;
+    }
     if (!this.spatialEnabled) {
       void this.startLegacyTask("callNumber");
       return;
@@ -1028,6 +1129,9 @@ export class DayPlayStage extends Stage {
 
   private onSearchDeskClick(): void {
     if (this.ended) {
+      return;
+    }
+    if (this.blockSlackOffInteraction()) {
       return;
     }
     if (!this.spatialEnabled) {
@@ -1103,6 +1207,9 @@ export class DayPlayStage extends Stage {
     if (this.ended) {
       return;
     }
+    if (this.blockSlackOffInteraction()) {
+      return;
+    }
     for (const shelf of this.shelves) {
       shelf.setHighlight(shelf.mainClass === mainClass);
     }
@@ -1134,6 +1241,7 @@ export class DayPlayStage extends Stage {
         const from = this.avatarCenter();
         const to = this.centerOf(shelf);
         this.worldFx?.motion("insert", from.x, from.y, to.x, to.y);
+        this.avatar?.playAction("work", AVATAR_ACTION_MS);
       } else {
         this.applyTaskOutcome("shelving", false, book.isbn13, evaluation.message);
       }
@@ -1151,6 +1259,7 @@ export class DayPlayStage extends Stage {
         const from = this.centerOf(shelf);
         const to = this.avatarCenter();
         this.worldFx?.motion("pickup", from.x, from.y, to.x, to.y);
+        this.avatar?.playAction("pickup", AVATAR_ACTION_MS);
         this.setHint(
           `'${target.bookname}'을(를) 찾았습니다. 이용자를 클릭하거나 근처에서 E로 전달하세요.`,
         );
@@ -1168,6 +1277,9 @@ export class DayPlayStage extends Stage {
 
   private onPatronClick(index: number): void {
     if (this.ended) {
+      return;
+    }
+    if (this.blockSlackOffInteraction()) {
       return;
     }
     // 도서 전달/응대 모두 이용자 위치에서 피드백·포커스가 일어나야 한다.
@@ -1631,6 +1743,196 @@ export class DayPlayStage extends Stage {
     this.worldFx?.burst(kind, x, y);
   }
 
+  // ---------- 몰래 딴짓 ----------
+
+  private slackOffActive(): boolean {
+    return this.slackOff?.phase === "active" || this.slackOff?.phase === "chase";
+  }
+
+  /** 이벤트 중 업무·민원 진입을 막고, 첫 차단에만 힌트를 띄운다. */
+  private blockSlackOffInteraction(): boolean {
+    if (!this.slackOffActive()) {
+      return false;
+    }
+    if (!this.slackOffHintShown) {
+      this.slackOffHintShown = true;
+      this.setHint("몰래 딴짓 중에는 업무를 볼 수 없습니다. 관장을 피해 도넛을 모으세요!");
+    }
+    return true;
+  }
+
+  private canStartSlackOff(): boolean {
+    return (
+      !this.serving &&
+      !this.sortingActive &&
+      !this.returnActive &&
+      !this.holdActive &&
+      !this.legacyInteractionActive &&
+      !this.tutorialOpen &&
+      this.carried === null &&
+      this.searchRequest === null
+    );
+  }
+
+  private startSlackOff(): void {
+    const world = this.ctx?.app.world;
+    if (!world) {
+      return;
+    }
+    const round = createSlackOffRound(Math.random, SLACK_OFF_CONFIG, SLACK_OFF_PLAY_AREA);
+    this.slackOff = round;
+    const iso = isEnabled("iso");
+    this.slackOffSnacks = round.snacks.map((snack) => {
+      const token = new SnackToken(snack.x, snack.y);
+      if (iso) {
+        world.addChild(token, depthOf(token.pos.y, token.height));
+      } else {
+        world.addChild(token);
+      }
+      return token;
+    });
+    const npc = new PatrolNpc(round.patrol.x, round.patrol.y);
+    npc.setAlert(round.alert);
+    this.slackOffNpc = npc;
+    if (iso) {
+      world.addChild(npc, depthOf(npc.pos.y, npc.height));
+    } else {
+      world.addChild(npc);
+    }
+    this.recordEvent("slack_off_start");
+    this.sfx("pickup");
+    this.setHint(
+      "몰래 딴짓! 바닥의 도넛을 모으세요. 관장 시야에 들어가면 쫓아옵니다. (민원 접수 잠시 보류)",
+    );
+    this.refreshHud();
+  }
+
+  private updateSlackOff(dt: number): void {
+    const previous = this.slackOff;
+    if (!previous) {
+      return;
+    }
+    const player = this.avatarCenter();
+    const collected = collectSnacks(previous, player, SLACK_OFF_CONFIG);
+    const next = tickSlackOff(collected, dt, player, SLACK_OFF_CONFIG);
+    this.slackOff = next;
+
+    next.snacks.forEach((snack, index) => {
+      this.slackOffSnacks[index]?.setCollected(snack.collected);
+    });
+    if (next.collected > previous.collected) {
+      this.sfx("pickup");
+      this.floatAt(player.x, player.y, `+${next.collected - previous.collected} 도넛`, "success");
+    }
+    if (previous.alert !== "chasing" && next.alert === "chasing") {
+      this.juice?.flash("fail");
+      this.setHint("관장이 눈치챘습니다! 시야에서 벗어나세요. (민원 접수 잠시 보류)");
+    }
+    this.slackOffNpc?.setPose(next.patrol.x, next.patrol.y, next.patrol.facing);
+    this.slackOffNpc?.setAlert(next.alert);
+    if (next.phase === "ended") {
+      this.finishSlackOff(next);
+    }
+  }
+
+  private finishSlackOff(round: SlackOffState): void {
+    const result = scoreRound(round, SLACK_OFF_CONFIG);
+    const point = { x: round.patrol.x, y: round.patrol.y };
+    if (result.outcome === "fail") {
+      this.adjustSatisfaction(-result.satisfactionPenalty);
+      sessionStore.update((session) => withSatisfaction(session, this.dayState.satisfaction));
+      this.sfx("fail");
+      this.juice?.flash("fail");
+      this.burstAt(point.x, point.y, "fail");
+      this.floatAt(point.x, point.y, `-${result.satisfactionPenalty} 만족도`, "fail");
+      this.setHint("관장에게 들켰습니다. 만족도가 하락했지만 하루는 계속됩니다.");
+    } else {
+      const hasBonus = result.reputationBonus > 0 || result.budgetBonus > 0;
+      if (hasBonus) {
+        this.slackOffBonus = { reputation: result.reputationBonus, budget: result.budgetBonus };
+      }
+      this.sfx("success");
+      this.burstAt(point.x, point.y, "success");
+      this.floatAt(
+        point.x,
+        point.y,
+        hasBonus ? `평판 +${result.reputationBonus} · 예산 +${result.budgetBonus}` : "도넛 0개",
+        "success",
+      );
+      this.setHint(
+        hasBonus
+          ? `몰래 딴짓 성공! 도넛 ${result.collected}개 · 결산에서 평판·예산 보너스가 반영됩니다.`
+          : "몰래 딴짓은 끝났지만 도넛을 하나도 줍지 못했습니다. (보너스 없음)",
+      );
+    }
+    this.recordEvent("slack_off_end", {
+      outcome: result.outcome,
+      collected: result.collected,
+      score: result.score,
+      durationMs: Math.round(round.elapsedMs),
+    });
+    this.clearSlackOffVisuals();
+    this.slackOff = null;
+    this.refreshHud();
+  }
+
+  /** 진행 중 이벤트를 보너스·페널티 없이 정리한다(이중 기록 방지). */
+  private abortSlackOff(): void {
+    const current = this.slackOff;
+    if (!current) {
+      return;
+    }
+    this.recordEvent("slack_off_end", {
+      outcome: "aborted",
+      collected: current.collected,
+      score: current.collected * SLACK_OFF_CONFIG.snackScore,
+      durationMs: Math.round(current.elapsedMs),
+    });
+    this.clearSlackOffVisuals();
+    this.slackOff = null;
+  }
+
+  private clearSlackOffVisuals(): void {
+    const world = this.ctx?.app.world;
+    const npc = this.slackOffNpc;
+    if (npc) {
+      npc.dispose();
+      if (world) {
+        try {
+          // removeChildNow는 기본적으로 자식까지 destroy 한다.
+          world.removeChildNow(npc);
+        } catch {
+          // 이미 제거된 자식은 무시한다.
+        }
+      }
+    }
+    this.slackOffNpc = null;
+    for (const token of this.slackOffSnacks) {
+      token.dispose();
+      if (world) {
+        try {
+          world.removeChildNow(token);
+        } catch {
+          // 이미 제거된 자식은 무시한다.
+        }
+      }
+    }
+    this.slackOffSnacks = [];
+  }
+
+  private slackOffHudState(): SlackOffHudState | null {
+    const current = this.slackOff;
+    if (!current) {
+      return null;
+    }
+    return {
+      remainingMs: current.remainingMs,
+      collected: current.collected,
+      total: current.snacks.length,
+      alert: current.alert,
+    };
+  }
+
   // ---------- 공통 ----------
 
   private adjustSatisfaction(delta: number): void {
@@ -1645,6 +1947,7 @@ export class DayPlayStage extends Stage {
     this.ending = true;
     this.ended = true;
     const ctx = this.ctx;
+    this.abortSlackOff();
     this.serving = false;
     this.legacyInteractionActive = false;
     this.sortingActive = false;
@@ -1676,6 +1979,12 @@ export class DayPlayStage extends Stage {
       attemptId: this.dayAttemptId,
       phases: phaseStatsList(this.phaseStats),
       regularsMet: [...this.regularsMetIds],
+      ...(this.slackOffBonus
+        ? {
+            bonusReputation: this.slackOffBonus.reputation,
+            bonusBudget: this.slackOffBonus.budget,
+          }
+        : {}),
     };
 
     const libCode = sessionStore.get().library?.libCode;
@@ -1702,6 +2011,7 @@ export class DayPlayStage extends Stage {
       maxPatienceRatio: 1,
       carriedTitle: null,
       responseRemainingMs: null,
+      slackOff: null,
     });
     // 결산 데이터를 먼저 확정한 뒤, 카메라가 있으면 페이드 아웃 후 1회 전환한다.
     const finish = (): void => {
@@ -1741,6 +2051,7 @@ export class DayPlayStage extends Stage {
       phase: this.dayPhase,
       returnCount: this.returnDone,
       holdCount: this.holdDone,
+      slackOff: this.slackOffHudState(),
     });
   }
 

@@ -10,7 +10,8 @@ export type FeatureFlag =
   | "camera"
   | "sprites"
   | "iso"
-  | "uiV2";
+  | "uiV2"
+  | "minigame";
 
 const STORAGE_KEY = "library-game.flags.v1";
 
@@ -23,6 +24,7 @@ const DEFAULTS: Record<FeatureFlag, boolean> = {
   sprites: true,
   iso: true,
   uiV2: true,
+  minigame: false,
 };
 
 function readOverrides(): Partial<Record<FeatureFlag, boolean>> {

@@ -16,3 +16,22 @@ export const TASK_REWARD: Record<"shelving" | "sorting" | "bookSearch", number> 
   bookSearch: 3,
 };
 export const TASK_PENALTY = 3;
+
+// 몰래 딴짓(관장 순찰 회피) 초안 — 플레이테스트 보정 대상
+export const SLACK_OFF_DURATION_MS = 45_000;
+export const SLACK_OFF_MIN_ELAPSED_MS = 30_000;
+export const SLACK_OFF_TRIGGER_CHANCE = 0.6;
+export const SLACK_OFF_SNACK_COUNT = 5;
+export const SLACK_OFF_SNACK_RADIUS = 14;
+export const SLACK_OFF_SNACK_SCORE = 1;
+export const SLACK_OFF_PATROL_SPEED = 80;
+export const SLACK_OFF_CHASE_SPEED = 200;
+export const SLACK_OFF_SIGHT_RANGE = 220;
+export const SLACK_OFF_SIGHT_HALF_ANGLE_DEG = 40;
+export const SLACK_OFF_PROXIMITY_RANGE = 70;
+export const SLACK_OFF_CATCH_RADIUS = 28;
+export const SLACK_OFF_LOSE_CHASE_MS = 2_500;
+export const SLACK_OFF_MAX_STEP_MS = 100;
+export const SLACK_OFF_SUCCESS_REPUTATION = 1;
+export const SLACK_OFF_SUCCESS_BUDGET = 2;
+export const SLACK_OFF_FAIL_PENALTY = 2;

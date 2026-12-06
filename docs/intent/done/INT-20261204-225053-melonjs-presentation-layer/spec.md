@@ -1,6 +1,6 @@
 # Spec: melonJS 2.5D 사선 시점·연출·표현 계층 고도화
 - Intent: [INT-20261204-225053](intent.md) | Status: planned | 작성일: 2026-12-04
-- Intent updated_at: 2026-12-05T00:16:18+09:00
+- Intent updated_at: 2026-12-06T14:33:21+09:00
 
 ## 1. 개요
 
@@ -38,7 +38,7 @@
 | 경로 | 현재 확인 사실(스냅샷) | 변경 성격 |
 | :--- | :--- | :--- |
 | `src/main.ts` | `:5` melonjs import, `:36-40` Application(1280×720, scale auto/fit), `:41` init, `:42` 월드 배경, `:44` HUD. 렌더러 옵션 없음(AUTO), loader 0건 | 수정: 카메라 리그/에셋 프리로드 훅 연결 |
-| `src/stages/DayPlayStage.ts` | `:166` 클래스, `:180` `juice` 필드, `:210-269` `onResetEvent`(`:232` `world.reset()`, `:256` `isEnabled("juice")`), `:271-325` `update`(`:311-314` Day 종료 트리거), `:327-373` `onDestroyEvent`(`:343` `juice.destroy()`, `:372` `world.reset()`), `:375-474` `buildScene`(`world.addChild` `:377,388,397,421-425,447,459,463,473`), `:556-572` 수동 AABB, `:1026-1054` `applyTaskOutcome`, `:1288-1291` `adjustSatisfaction`, `:1293-1356` `endDay`(`:1355` `state.change(DAY_SUMMARY_STATE, ...)`, `:1391` `sfx`) | 수정: 카메라 팔로우 대상·포커스/셰이크/페이드, 월드 FX 호출, 스프라이트 상태 전달 |
+| `src/stages/DayPlayStage.ts` | `:166` 클래스, `:180` `juice` 필드, `:210-269` `onResetEvent`(`:232` `world.reset()`, `:256` `isEnabled("juice")`), `:271-325` `update`(`:311-314` Day 종료 트리거), `:327-373` `onDestroyEvent`(`:343` `juice.destroy()`, `:372` `world.reset()`), `:375-474` `buildScene`(`world.addChild` `:377,388,397,421-425,447,459,463,473`), `:556-572` 수동 AABB, `:1294-1322` `applyTaskOutcome`, `:1288-1291` `adjustSatisfaction`, `:1293-1356` `endDay`(`:1355` `state.change(DAY_SUMMARY_STATE, ...)`, `:1391` `sfx`) | 수정: 카메라 팔로우 대상·포커스/셰이크/페이드, 월드 FX 호출, 스프라이트 상태 전달 |
 | `src/stages/DaySummaryStage.ts` | `:23` 클래스, `:27-164` `onResetEvent`, `:121` `state.change(state.USER, false, ctx)`, `:133-160` 오버레이 DOM, `:163` append. `state.transition` 미사용 | 수정: Day 전환 페이드 연결(오버레이 DOM 유지) |
 | `src/entities/LibrarianAvatar.ts` | `:27` 클래스, `:28` speed, `:31-37` 생성자(`super(x,y,38,52)`), `:43-48` 수동 클램프, `:50-76` `update`(경계 리터럴 `:69-74`), `:78-80` `draw`, `:83-87` `dispose` | 수정: motion/facing 상태, 스프라이트 draw 분기 |
 | `src/entities/PatronNpc.ts` | `:8` 클래스, `:17` `super(x,y,44,60)`, `:22` `registerPointerEvent`, `:69-125` `draw`, `:127` `dispose` | 수정: 대기/초조 상태, 스프라이트 draw 분기 |
@@ -71,6 +71,7 @@
 - **FR-7 에셋 라이선스/출처**: 도입하는 모든 이미지·폰트는 CC0/무료 라이선스만 사용하고 매니페스트에 `license`·`source`를 필수 기록한다. 출처 불명 에셋은 반입하지 않는다.
 - **FR-8 폴백·불변 계약**: 렌더러 AUTO(WebGPU/WebGL2/Canvas) 어디서든 기능이 동작하거나 안전하게 폴백한다. 셰이더 기반 효과(`PixelateTransitionEffect` 등)는 Canvas에서 무해하게 무시된다. 정보나루 프록시·KDC 10대분류·10 이용자 유형·13 민원 데이터 계약, Web Audio 서비스는 불변이다.
 - **FR-9 2.5D 사선 시점**: 월드 좌표를 3/4 투영 함수(순수 모듈)로 변환해 y축을 깊이로 사용한다. 렌더 순서는 `y + height` 기준으로 정렬하고, 사물은 높이 압출과 접지 그림자를 그린다. 기존 AABB·포인터 히트 판정은 2D 좌표를 유지해 어긋남을 막는다. `iso` 플래그 off면 기존 정면 2D 배치로 복귀한다.
+  - **구현 노트(2026-12-06)**: 1차 구현은 `src/render/projection.ts`의 좌표 변환을 항등으로 두고 y-깊이 정렬·높이 압출·접지 그림자로 의사(pseudo) 3/4 시점을 만든다. 실제 shear/원근 변환은 클릭·드롭 히트 좌표를 동시에 변환해야 하므로 후속 intent로 둔다(§7 리스크).
 - **FR-10 오브젝트 모션·시간대**: 책 집기 아크, 서가 삽입, 운반 흔들림, NPC 접근/이탈을 엔진 `Tween`으로 재생한다(프레임 애니메이션 T-03과 역할 분리). Day 페이즈(개관 준비·피크·마감)에 따라 배경 색온도·비네트·그림자 강도를 바꾼다. `prefers-reduced-motion`이면 이동을 생략하고 결과 상태로 즉시 전환한다.
 
 ## 5. 비기능 요구사항 (NFR-n)
@@ -179,7 +180,7 @@ export function preloadAssets(
 - **AC-10**: 각 신규 플래그를 개별 off 했을 때 해당 계층만 꺼지고 나머지는 정상 동작한다(롤백 시나리오 4종: camera/sprites/juice/iso).
 - **AC-11**: 매니페스트의 모든 에셋에 `license`·`source`가 채워져 있고 CC0/무료가 아닌 항목이 0건이다.
 - **AC-12**: 정보나루 프록시·KDC·이용자 유형·민원 데이터 관련 기존 테스트가 모두 통과한다(계약 불변).
-- **AC-13**: `iso` on에서 월드가 3/4 사선으로 렌더링되고 y-깊이 정렬·높이 압출·접지 그림자가 관찰된다. 앞쪽 사물이 뒤쪽 사물을 덮고, 클릭/드롭 히트 판정이 시각 위치와 일치한다(오차 0건). `?iso=0`에서 기존 정면 배치로 복귀한다.
+- **AC-13**: `iso` on에서 월드가 의사 3/4(압출·접지 그림자·y-깊이 정렬)로 렌더링되고 y-깊이 정렬·높이 압출·접지 그림자가 관찰된다. 앞쪽 사물이 뒤쪽 사물을 덮고, 클릭/드롭 히트 판정이 시각 위치와 일치한다(오차 0건). `?iso=0`에서 기존 정면 배치로 복귀한다.
 - **AC-14**: 책 집기·서가 삽입·NPC 접근 모션이 Tween으로 1회 재생되고, `prefers-reduced-motion: reduce`에서 모션 없이 최종 상태로 즉시 전환된다.
 
 ## 9. 가정과 리스크

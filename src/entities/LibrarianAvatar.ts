@@ -1,7 +1,8 @@
 /** 사서 캐릭터: 방향키/WASD 이동과 경계 클램프. */
 import { Renderable, input, type Renderer } from "melonjs";
 import { paintAsset } from "../assets/assetRegistry";
-import { frameFor } from "../assets/spriteFrames";
+import { frameFor, type SpriteMotion } from "../assets/spriteFrames";
+import { prefersReducedMotion } from "../render/motion";
 import { depthOf } from "../render/projection";
 import { isEnabled } from "../services/featureFlags";
 
@@ -11,6 +12,9 @@ export interface MoveBounds {
   width: number;
   height: number;
 }
+
+/** 짧은 1회성 액션(책 집기/서가 삽입). 상태 머신 없이 타이머만 사용한다. */
+export type AvatarAction = "pickup" | "work";
 
 const KEY_BINDINGS: ReadonlyArray<readonly [number, string]> = [
   [input.KEY.LEFT, "lib-left"],
@@ -34,6 +38,8 @@ export class LibrarianAvatar extends Renderable {
   private moving = false;
   private animTime = 0;
   private lastFrame = -1;
+  private action: AvatarAction | null = null;
+  private actionRemainingMs = 0;
 
   constructor(x: number, y: number) {
     super(x, y, 38, 52);
@@ -45,6 +51,18 @@ export class LibrarianAvatar extends Renderable {
 
   setFrozen(frozen: boolean): void {
     this.frozen = frozen;
+  }
+
+  /** 짧은 액션 프레임(pickup/work)을 재생한다. reduced-motion이면 애니메이션 없이 idle로 둔다. */
+  playAction(action: AvatarAction, durationMs: number): void {
+    if (prefersReducedMotion() || durationMs <= 0) {
+      this.action = null;
+      this.actionRemainingMs = 0;
+      return;
+    }
+    this.action = action;
+    this.actionRemainingMs = durationMs;
+    this.isDirty = true;
   }
 
   moveBy(dx: number, dy: number, bounds: MoveBounds): void {
@@ -59,6 +77,16 @@ export class LibrarianAvatar extends Renderable {
       return false;
     }
     this.animTime += dt;
+    if (this.actionRemainingMs > 0) {
+      this.actionRemainingMs -= dt;
+      if (this.actionRemainingMs > 0) {
+        return true;
+      }
+      // 액션 종료 → 즉시 idle/walk 프레임으로 복귀한다.
+      this.actionRemainingMs = 0;
+      this.action = null;
+      this.lastFrame = -1;
+    }
     const left = input.isKeyPressed("lib-left");
     const right = input.isKeyPressed("lib-right");
     const up = input.isKeyPressed("lib-up");
@@ -98,7 +126,7 @@ export class LibrarianAvatar extends Renderable {
   }
 
   override draw(renderer: Renderer): void {
-    const motion = this.moving ? "walk" : "idle";
+    const motion: SpriteMotion = this.action ?? (this.moving ? "walk" : "idle");
     paintAsset(renderer, "librarian", this.pos.x, this.pos.y, this.width, this.height, {
       motion,
       facing: this.facing,

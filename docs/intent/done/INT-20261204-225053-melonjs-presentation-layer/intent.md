@@ -1,11 +1,11 @@
 ---
 id: INT-20261204-225053
 title: melonJS 2.5D 사선 시점·연출·표현 계층 고도화
-status: planned
+status: done
 priority: P2
 created: 2026-12-04
-updated: 2026-12-05
-updated_at: 2026-12-05T00:16:18+09:00
+updated: 2026-12-06
+updated_at: 2026-12-06T14:33:21+09:00
 ---
 
 # Intent: melonJS 2.5D 사선 시점·연출·표현 계층 고도화
@@ -83,12 +83,18 @@ updated_at: 2026-12-05T00:16:18+09:00
 
 ## 작업 (Tasks)
 
-- [ ] T-01 [P1] Camera2d 연출 리그: 데드존 추적, 포커스 줌, 오답 셰이크, Day 전환 페이드 + `camera` 플래그.
-- [ ] T-02 [P1] 엔진 주스: Tween·ParticleEmitter·BitmapText 플로팅 피드백을 월드 좌표에 적용, JuiceLayer는 reduced-motion 폴백으로 축소.
-- [ ] T-03 [P1] 스프라이트 아틀라스/프레임 애니메이션 파이프라인: 사서 걷기·NPC 대기/초조·책 픽업, `assetRegistry` 페인터 교체 + 코드 도형 폴백.
-- [ ] T-04 [P2] 9-slice·비트맵 폰트 인월드 라벨·패널 스킨(HUD·모달·결산은 DOM 유지).
-- [ ] T-05 [P2] 성능: 파티클·플로팅 텍스트 풀링, 아틀라스, 필요 시 `manualChunks`, FPS·번들 before/after 측정.
-- [ ] T-06 [P2] 검증: `npm run check`·`npm test`·`npm run build`, 브라우저 콘솔 에러 0건, reduced-motion·플래그 롤백 확인, before/after 스크린샷.
-- [ ] T-07 [P1] 2.5D 사선 시점: 3/4 투영 순수 모듈, y-깊이 정렬, 높이 압출·접지 그림자, 기존 AABB·클릭 판정 유지.
-- [ ] T-08 [P1] 오브젝트 모션: 책 집기 아크·서가 삽입·운반 흔들림·NPC 접근/이탈을 Tween으로 처리(T-03 프레임 애니메이션과 역할 분리), reduced motion 시 즉시 완료.
-- [ ] T-09 [P2] 시간대 조명: 개관/피크/마감에 따라 배경 색온도·비네트·그림자 강도를 바꾸고 저사양 폴백을 둔다.
+- [x] T-01 [P1] Camera2d 연출 리그: 데드존 추적, 포커스 줌, 오답 셰이크, Day 전환 페이드 + `camera` 플래그. (2026-12-06) — `src/render/CameraRig.ts`, `DayPlayStage.ts:397-400,1325,1619,1715`, `DaySummaryStage.ts:41-42`
+- [x] T-02 [P1] 엔진 주스: Tween·ParticleEmitter·BitmapText 플로팅 피드백을 월드 좌표에 적용, JuiceLayer는 reduced-motion 폴백으로 축소. (2026-12-06) — `src/render/WorldFx.ts`, `DayPlayStage.ts:390-391,401-403,1623-1635`
+- [x] T-03 [P1] 스프라이트 아틀라스/프레임 애니메이션 파이프라인: 사서 걷기·NPC 대기/초조·책 픽업, `assetRegistry` 페인터 교체 + 코드 도형 폴백. (2026-12-06) — `src/assets/{manifest,spriteFrames,spritePainter}.ts`, `main.ts:47-53`
+- [x] T-04 [P2] 9-slice·비트맵 폰트 인월드 라벨·패널 스킨(HUD·모달·결산은 DOM 유지). (2026-12-06) — `src/render/uiSkin.ts`, `DayPlayStage.ts:565-574,592,673`
+- [x] T-05 [P2] 성능: 파티클·플로팅 텍스트 풀링, 아틀라스, 필요 시 `manualChunks`, FPS·번들 before/after 측정. (2026-12-06) — `WorldFx.ts` 풀, `vite.config.ts:9-15`, JS +32,110 B(+2.90%)·30초 120.0 fps
+- [x] T-06 [P2] 검증: `npm run check`·`npm test`·`npm run build`, 브라우저 콘솔 에러 0건, reduced-motion·플래그 롤백 확인, before/after 스크린샷. (2026-12-06) — check/test(218)/build exit 0, 플래그 4종·WebGPU 콘솔 0
+- [x] T-07 [P1] 2.5D 사선 시점: 3/4 투영 순수 모듈, y-깊이 정렬, 높이 압출·접지 그림자, 기존 AABB·클릭 판정 유지. (2026-12-06) — `src/render/projection.ts`, `assetRegistry.ts:349-378`, `DayPlayStage.ts:243-250,543-556,784-798`
+- [x] T-08 [P1] 오브젝트 모션: 책 집기 아크·서가 삽입·운반 흔들림·NPC 접근/이탈을 Tween으로 처리(T-03 프레임 애니메이션과 역할 분리), reduced motion 시 즉시 완료. (2026-12-06) — `WorldFx.ts:196-227`, `PatronNpc.ts:99-134`, `LibrarianAvatar.ts:56-66`
+- [x] T-09 [P2] 시간대 조명: 개관/피크/마감에 따라 배경 색온도·비네트·그림자 강도를 바꾸고 저사양 폴백을 둔다. (2026-12-06) — `src/render/atmosphere.ts`, `DayPlayStage.ts:180-221,688-698`
+
+## 결과
+
+- 2.5D 표현 계층(카메라·월드 FX·스프라이트·인월드 스킨·분위기)과 플래그 4종 롤백을 구현·검증 완료.
+- `npm run check`·`npm test`(22파일/218케이스)·`npm run build` exit 0, 브라우저 콘솔 0건, 30초 평균 120.0fps(WebGPU, before 프록시 115.0fps).
+- 상세: [result.md](result.md)

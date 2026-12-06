@@ -2,29 +2,32 @@
  * 스프라이트 프레임 인덱스 순수 로직.
  * DOM/melonJS 의존이 없어 node 테스트에서 그대로 검증할 수 있다.
  *
- * 시트 레이아웃(고정 셀): 6열.
- * - row 0: 사서(걷기 0~3, 대기 4~5)
+ * 시트 레이아웃(고정 셀): 8열.
+ * - row 0: 사서(걷기 0~3, 대기 4~5, 집기 6, 정리 7)
  * - row 1..10: `PATRON_TYPES` 순서의 이용자 1명당 1행(대기 0~1, 초조 2~3)
  */
 
 export type SpriteMotion = "idle" | "walk" | "work" | "anxious" | "pickup";
 export type PatronMotion = "idle" | "anxious";
 
-export const SPRITE_COLUMNS = 6;
+export const SPRITE_COLUMNS = 8;
 export const PATRON_ROW_OFFSET = 1;
 export const PATRON_ROW_COUNT = 10;
 export const PATRON_LOCAL_FRAMES = 4;
 
+const PATRON_ANXIOUS_FRAME_MS = 140;
+const PATRON_IDLE_FRAME_MS = 500;
+
 const WALK_FRAME_MS = 150;
 const ANXIOUS_FRAME_MS = 110;
 const IDLE_FRAME_MS = 500;
-const PICKUP_FRAME_MS = 200;
-const PATRON_ANXIOUS_FRAME_MS = 140;
-const PATRON_IDLE_FRAME_MS = 500;
 
 const WALK_FRAME_COUNT = 4;
 const IDLE_FIRST_FRAME = 4;
 const IDLE_FRAME_COUNT = 2;
+/** 사서 전용 액션 프레임: 집기(숙임/손 뻗기), 정리(서가 삽입). */
+export const LIBRARIAN_PICKUP_FRAME = IDLE_FIRST_FRAME + IDLE_FRAME_COUNT;
+export const LIBRARIAN_WORK_FRAME = LIBRARIAN_PICKUP_FRAME + 1;
 
 /**
  * 사서(0행) 모션과 경과 시간으로 0~(frameCount-1) 열 인덱스를 계산한다.
@@ -46,15 +49,9 @@ export function frameFor(
     case "anxious":
       return Math.floor(elapsed / ANXIOUS_FRAME_MS) % walkCount;
     case "work":
-      return Math.min(count - 1, 2);
+      return Math.min(count - 1, LIBRARIAN_WORK_FRAME);
     case "pickup":
-      if (idleCount === 0) {
-        return 0;
-      }
-      return Math.min(
-        count - 1,
-        IDLE_FIRST_FRAME + (Math.floor(elapsed / PICKUP_FRAME_MS) % idleCount),
-      );
+      return Math.min(count - 1, LIBRARIAN_PICKUP_FRAME);
     case "idle":
     default:
       if (idleCount === 0) {

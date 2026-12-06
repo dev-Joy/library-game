@@ -11,11 +11,13 @@ import {
   type AssetKey,
   type AssetPainter,
 } from "./assetRegistry";
-import { createRuntimeSpriteManifest } from "./manifest";
+import { createRuntimeSpriteManifest, validateManifest } from "./manifest";
 import { groundShadowRect } from "../render/projection";
 import { shadowAlpha } from "../render/atmosphere";
 import { preloadAssets } from "../render/assetLoader";
 import {
+  LIBRARIAN_PICKUP_FRAME,
+  LIBRARIAN_WORK_FRAME,
   PATRON_ROW_OFFSET,
   SPRITE_COLUMNS,
   frameFor,
@@ -50,8 +52,11 @@ function drawLibrarianFrame(
   frame: number,
 ): void {
   const walking = frame < 4;
+  const pickup = frame === LIBRARIAN_PICKUP_FRAME;
+  const working = frame === LIBRARIAN_WORK_FRAME;
   const bob = walking ? (frame % 2 === 0 ? 0 : -1) : frame === 5 ? -1 : 0;
-  const y = originY + bob;
+  // 집기 프레임은 무게중심을 낮춰 숙인 자세를 취한다.
+  const y = originY + bob + (pickup ? 4 : 0);
   const cx = originX + SPRITE_CELL_WIDTH / 2;
 
   // 접지 그림자
@@ -63,11 +68,13 @@ function drawLibrarianFrame(
   ctx.fill();
   ctx.restore();
 
-  // 다리(걷기 프레임은 좌우 교대)
+  // 다리(걷기 프레임은 좌우 교대, 집기 프레임은 굽힌 자세)
   const stride = walking ? ([0, 3, 0, -3][frame % 4] ?? 0) : 0;
+  const legTop = pickup ? y + 50 : y + 48;
+  const legHeight = pickup ? 8 : 10;
   ctx.fillStyle = LEG_COLOR;
-  ctx.fillRect(originX + 15 + stride, y + 48, 6, 10);
-  ctx.fillRect(originX + 23 - stride, y + 48, 6, 10);
+  ctx.fillRect(originX + 15 + stride, legTop, 6, legHeight);
+  ctx.fillRect(originX + 23 - stride, legTop, 6, legHeight);
 
   // 몸통(니트) + 앞치마
   ctx.fillStyle = BODY_COLOR;
@@ -88,6 +95,23 @@ function drawLibrarianFrame(
   // 사서 배지
   ctx.fillStyle = BADGE_COLOR;
   ctx.fillRect(cx - 3, y + 36, 6, 6);
+
+  if (pickup) {
+    // 손 뻗기 + 집어 올리는 책
+    ctx.fillStyle = SKIN_COLOR;
+    ctx.fillRect(originX + 30, y + 36, 8, 5);
+    ctx.fillStyle = "#f472b6";
+    ctx.fillRect(originX + 34, y + 39, 8, 5);
+  } else if (working) {
+    // 정리 중인 책 더미를 두 손으로 받치는 자세
+    ctx.fillStyle = SKIN_COLOR;
+    ctx.fillRect(originX + 10, y + 38, 6, 4);
+    ctx.fillRect(originX + 28, y + 38, 6, 4);
+    ctx.fillStyle = "#34d399";
+    ctx.fillRect(originX + 13, y + 34, 18, 4);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(originX + 15, y + 30, 14, 4);
+  }
 }
 
 function drawPatronFrame(
@@ -263,6 +287,20 @@ export function createSpritePainter(atlas: TextureAtlas, fallback: AssetPainter)
   };
 }
 
+let manifestWarned = false;
+
+/** 매니페스트 문제를 개발 모드에서 1회만 경고한다(throw 금지). */
+function warnManifestProblems(problems: readonly string[]): void {
+  if (manifestWarned || !import.meta.env.DEV) {
+    return;
+  }
+  manifestWarned = true;
+  console.warn(
+    `[manifest] 에셋 매니페스트 검증 실패(${problems.length}건) — 코드 도형으로 폴백합니다.`,
+    problems,
+  );
+}
+
 /**
  * 브라우저 부트스트랩: 절차적 시트를 만들고 로드한 뒤 스프라이트 페인터를 설치한다.
  * 실패하면 코드 도형 페인터를 유지하고 false를 반환한다. 모듈 import 시 실행되지 않는다.
@@ -274,6 +312,11 @@ export async function installSpritePainter(): Promise<boolean> {
   try {
     const canvas = createProceduralSpriteSheet();
     const manifest = createRuntimeSpriteManifest(canvas.toDataURL("image/png"));
+    const problems = validateManifest([manifest]);
+    if (problems.length > 0) {
+      warnManifestProblems(problems);
+      return false;
+    }
     const result = await preloadAssets([manifest]);
     if (result.failed.length > 0) {
       return false;

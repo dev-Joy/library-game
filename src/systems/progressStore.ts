@@ -205,14 +205,19 @@ export function metaDeltasOf(
   progress: LibraryProgress,
   summary: DaySummary,
 ): { reputationDelta: number; budgetDelta: number } {
+  const bonusReputation = summary.bonusReputation ?? 0;
+  const bonusBudget = summary.bonusBudget ?? 0;
   const reputationBase = clampReputation(progress.reputation);
   const reputationDelta =
     clampReputation(
-      progress.reputation + (summary.passed ? REPUTATION_PASS_DELTA : REPUTATION_FAIL_DELTA),
+      progress.reputation +
+        (summary.passed ? REPUTATION_PASS_DELTA : REPUTATION_FAIL_DELTA) +
+        bonusReputation,
     ) - reputationBase;
-  const budgetGain = summary.passed
-    ? BUDGET_PASS_BASE + Math.max(0, summary.completed) * BUDGET_PER_COMPLETED
-    : BUDGET_FAIL_BASE;
+  const budgetGain =
+    (summary.passed
+      ? BUDGET_PASS_BASE + Math.max(0, summary.completed) * BUDGET_PER_COMPLETED
+      : BUDGET_FAIL_BASE) + bonusBudget;
   const budgetDelta = clampBudget(progress.budget + budgetGain) - clampBudget(progress.budget);
   return { reputationDelta, budgetDelta };
 }

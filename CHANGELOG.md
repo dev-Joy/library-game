@@ -2,6 +2,21 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.8] - 2026-12-06
+
+### Added
+
+- `minigame` 플래그(기본 off) 게이트의 인월드 "몰래 딴짓" 이벤트: 도넛 5개 스폰·획득, 관장 순찰 NPC(4웨이포인트·시야 220/±40°·근접 70)·추격·접촉 판정
+- 순수 규칙 모듈 `src/minigames/slackOff.ts`(발생·지속·감지·점수, DOM/melonJS·Math.random 비의존)와 `PatrolNpc`·`SnackToken`, 절차 도형 에셋 `patrol`·`snack`
+- HUD "몰래 딴짓" 카드(남은 시간·도넛 n/5·경계 상태 calm/suspicious/chasing)
+- 사서 8열 스프라이트 시트 확장과 `pickup`·`work` 액션 프레임, `playAction` 연출
+
+### Changed
+
+- 이벤트 중 Day 타이머는 유지하고 민원 스폰·인내심 감소만 보류, E 상호작용·모달 진입 8곳 차단 가드
+- 성공 보너스(평판 +1·예산 +2)를 `DaySummary.bonusReputation`/`bonusBudget`로 결산 1회만 반영하고, 실패는 만족도 -2 후 이벤트만 종료
+- 텔레메트리 `slack_off_start`/`slack_off_end` 2종 추가(로컬 전용·PII 없음)
+
 ## [0.1.7] - 2026-12-05
 
 ### Changed

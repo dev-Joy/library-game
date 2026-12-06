@@ -31,6 +31,8 @@ export type AssetKey =
   | "returnCart"
   | "holdShelf"
   | "librarian"
+  | "patrol"
+  | "snack"
   | ShelfAssetKey
   | PatronAssetKey;
 
@@ -323,6 +325,41 @@ function paintPatron(
   renderer.fillRect(x + 10, y + 20, w - 20, 4);
 }
 
+/** 관장 순찰 NPC: 정장·셔츠·넥타이 코드 도형(경계 표시는 `PatrolNpc.draw`가 담당). */
+function paintPatrol(renderer: Renderer, x: number, y: number, w: number, h: number): void {
+  renderer.setColor(`rgba(2, 6, 23, ${shadowAlpha()})`);
+  renderer.fillEllipse(x + w / 2, y + h - 4, (w - 4) / 2, 5);
+
+  // 정장 몸통 + 셔츠 하이라이트
+  renderer.setColor("#1e293b");
+  renderer.fillRect(x + 6, y + 18, w - 12, h - 24);
+  renderer.setColor("#e2e8f0");
+  renderer.fillRect(x + w / 2 - 5, y + 20, 10, h - 30);
+
+  // 얼굴 + 머리
+  renderer.setColor("#f2c9a0");
+  renderer.fillEllipse(x + 9, y + 2, w - 18, 18);
+  renderer.setColor("#0f172a");
+  renderer.fillRect(x + 9, y, w - 18, 5);
+
+  // 넥타이
+  renderer.setColor("#b91c1c");
+  renderer.fillRect(x + w / 2 - 2, y + 22, 4, 14);
+}
+
+/** 도넛 간식: 그림자 + 도넛 링 + 하이라이트 + 구멍. */
+function paintSnack(renderer: Renderer, x: number, y: number, w: number, h: number): void {
+  renderer.setColor(`rgba(2, 6, 23, ${shadowAlpha()})`);
+  renderer.fillEllipse(x + w / 2, y + h - 2, w / 2, 3);
+
+  renderer.setColor("#f472b6");
+  renderer.fillEllipse(x + w / 2, y + h / 2, w / 2, h / 2);
+  renderer.setColor("#fbcfe8");
+  renderer.fillEllipse(x + w / 2 - w / 8, y + h / 2 - h / 8, w / 5, h / 5);
+  renderer.setColor("#7c2d12");
+  renderer.fillEllipse(x + w / 2, y + h / 2, w / 6, h / 6);
+}
+
 function createPrototypePainterImpl(): AssetPainter {
   return {
     has(key: AssetKey): boolean {
@@ -334,6 +371,8 @@ function createPrototypePainterImpl(): AssetPainter {
         key === "returnCart" ||
         key === "holdShelf" ||
         key === "librarian" ||
+        key === "patrol" ||
+        key === "snack" ||
         isShelfKey(key) ||
         isPatronKey(key)
       );
@@ -397,6 +436,16 @@ function createPrototypePainterImpl(): AssetPainter {
         if (bob !== 0) {
           renderer.translate(0, -bob);
         }
+      } else if (key === "patrol") {
+        if (bob !== 0) {
+          renderer.translate(0, bob);
+        }
+        paintPatrol(renderer, x, y, w, h);
+        if (bob !== 0) {
+          renderer.translate(0, -bob);
+        }
+      } else if (key === "snack") {
+        paintSnack(renderer, x, y, w, h);
       } else if (isShelfKey(key)) {
         paintShelf(renderer, x, y, w, h, shelfClassOf(key));
       } else if (isPatronKey(key)) {

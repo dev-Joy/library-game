@@ -163,7 +163,9 @@ export type TelemetryEventType =
   | "complaint_resolve"
   | "complaint_skip"
   | "day_end"
-  | "retry";
+  | "retry"
+  | "slack_off_start"
+  | "slack_off_end";
 
 /** 로컬 전용 계측 이벤트(PII 없음). */
 export interface TelemetryEvent {
@@ -190,6 +192,18 @@ export interface DaySummary {
   budgetDelta?: number;
   /** 이번 Day에 만난 단골 id 목록. */
   regularsMet?: string[];
+  /** 몰래 딴짓 성공 보너스(결산 1회 가산). */
+  bonusReputation?: number;
+  /** 몰래 딴짓 성공 보너스(결산 1회 가산). */
+  bonusBudget?: number;
+}
+
+/** 몰래 딴짓 HUD 전달용(직렬화·저장 없음). */
+export interface SlackOffHudState {
+  remainingMs: number;
+  collected: number;
+  total: number;
+  alert: "calm" | "suspicious" | "chasing";
 }
 
 /** 단골 이용자(도서관별 진행에 유지). */
