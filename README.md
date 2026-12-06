@@ -18,28 +18,28 @@ DATA4LIBRARY_API_KEY=<발급키>
 ### 설치 및 실행
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 개발 서버가 시작되면 http://localhost:5173 에 접속합니다.
 
-### npm 스크립트
+### pnpm 스크립트
 
-| 명령                   | 동작                                                        | 설명                            |
-| ---------------------- | ----------------------------------------------------------- | ------------------------------- |
-| `npm run dev`          | Vite 개발 서버                                              | 포트 5173에서 실행              |
-| `npm run build`        | `npm run typecheck && vite build`                           | 타입 검사 후 프로덕션 빌드      |
-| `npm run preview`      | Vite 프리뷰 서버                                            | 빌드 결과 확인                  |
-| `npm test`             | `vitest run`                                                | `tests/**/*.test.ts` 실행       |
-| `npm run typecheck`    | `tsc --noEmit`                                              | TypeScript 타입 검사            |
-| `npm run lint`         | `oxlint`                                                    | oxlint 정적 검사                |
-| `npm run lint:fix`     | `oxlint --fix`                                              | 자동 수정 가능한 린트 오류 수정 |
-| `npm run format`       | `oxfmt`                                                     | 코드 포맷 일괄 적용             |
-| `npm run format:check` | `oxfmt --check`                                             | 포맷 변경 필요 여부만 검사      |
-| `npm run check`        | `npm run typecheck && npm run lint && npm run format:check` | 타입·린트·포맷 통합 검사        |
+| 명령                    | 동작                                                           | 설명                            |
+| ----------------------- | -------------------------------------------------------------- | ------------------------------- |
+| `pnpm run dev`          | Vite 개발 서버                                                 | 포트 5173에서 실행              |
+| `pnpm run build`        | `pnpm run typecheck && vite build`                             | 타입 검사 후 프로덕션 빌드      |
+| `pnpm run preview`      | Vite 프리뷰 서버                                               | 빌드 결과 확인                  |
+| `pnpm test`             | `vitest run`                                                   | `tests/**/*.test.ts` 실행       |
+| `pnpm run typecheck`    | `tsc --noEmit`                                                 | TypeScript 타입 검사            |
+| `pnpm run lint`         | `oxlint`                                                       | oxlint 정적 검사                |
+| `pnpm run lint:fix`     | `oxlint --fix`                                                 | 자동 수정 가능한 린트 오류 수정 |
+| `pnpm run format`       | `oxfmt`                                                        | 코드 포맷 일괄 적용             |
+| `pnpm run format:check` | `oxfmt --check`                                                | 포맷 변경 필요 여부만 검사      |
+| `pnpm run check`        | `pnpm run typecheck && pnpm run lint && pnpm run format:check` | 타입·린트·포맷 통합 검사        |
 
-코드 스타일은 oxfmt(printWidth 100, 더블쿼트, 세미콜론, 2스페이스, LF)로, 정적 검사는 oxlint로 강제합니다. 커밋 전에는 `npm run check`로 타입·린트·포맷을 한 번에 확인하세요.
+코드 스타일은 oxfmt(printWidth 100, 더블쿼트, 세미콜론, 2스페이스, LF)로, 정적 검사는 oxlint로 강제합니다. 커밋 전에는 `pnpm run check`로 타입·린트·포맷을 한 번에 확인하세요.
 
 인증키는 Vite 미들웨어 프록시(서버 측)에서만 사용되며 브라우저 번들에는 포함되지 않습니다. 프록시는 개발 서버와 프리뷰 서버에서만 동작합니다.
 
@@ -164,12 +164,12 @@ HUD에는 도서관명·지역·로드된 장서 수, Day, 남은 시간, 목표
 ## 테스트와 검증
 
 ```bash
-npm run check
-npm test
-npm run build
+pnpm run check
+pnpm test
+pnpm run build
 ```
 
-`npm test`는 9개 파일의 99개 테스트를 실행합니다. KDC, 청구기호, 민원, Day 진행, 게임 세션, 프록시 응답 정규화 같은 도메인 순수 로직을 `tests/`에 분리해 검증합니다.
+`pnpm test`는 9개 파일의 99개 테스트를 실행합니다. KDC, 청구기호, 민원, Day 진행, 게임 세션, 프록시 응답 정규화 같은 도메인 순수 로직을 `tests/`에 분리해 검증합니다.
 
 ## 알려진 제약
 

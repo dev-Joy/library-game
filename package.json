@@ -1,12 +1,13 @@
 {
   "name": "library-game",
   "private": true,
-  "version": "0.1.8",
+  "packageManager": "pnpm@10.26.1",
+  "version": "0.1.9",
   "type": "module",
   "description": "도서관 정보나루 기반 melonJS 사서 업무 체험 게임",
   "scripts": {
     "dev": "vite",
-    "build": "npm run typecheck && vite build",
+    "build": "pnpm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -14,7 +15,7 @@
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "check": "npm run typecheck && npm run lint && npm run format:check"
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check"
   },
   "dependencies": {
     "melonjs": "^20.18.0"

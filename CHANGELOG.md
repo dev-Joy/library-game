@@ -2,6 +2,15 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.9] - 2026-12-06
+
+### Changed
+
+- 패키지 매니저를 npm에서 pnpm 10.26.1로 전환하고 `packageManager` 필드로 버전을 고정
+- `build`·`check` 스크립트의 내부 호출을 `pnpm run` 기반으로 변경
+- `package-lock.json`을 제거하고 `pnpm-lock.yaml`을 추적 대상으로 추가
+- README 설치·실행·검증 명령 안내를 pnpm 기준으로 갱신
+
 ## [0.1.8] - 2026-12-06
 
 ### Added
